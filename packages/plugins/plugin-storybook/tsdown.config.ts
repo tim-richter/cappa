@@ -18,6 +18,8 @@ export default defineConfig([
     target: "node16",
     format: ["esm", "cjs"],
     sourcemap: false,
+    // named annotations for presets + a default CSF Next addon factory
+    outputOptions: { exports: "named" },
   },
   {
     entry: ["src/storybook/addon/browser.ts"],

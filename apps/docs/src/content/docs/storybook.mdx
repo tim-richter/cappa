@@ -3,6 +3,8 @@ title: Storybook integration
 description: Configure Cappa to capture Storybook stories with the official plugin and addon.
 ---
 
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+
 The `@cappa/plugin-storybook` package bridges Storybook with Cappa's screenshot pipeline. It fetches
 stories from a running Storybook instance, opens each story in Playwright, and captures images using
 the same comparison workflow as other targets. This guide walks through installing the plugin,
@@ -15,6 +17,8 @@ Add the Storybook plugin alongside the Cappa core packages inside your project:
 ```bash
 pnpm add -D @cappa/plugin-storybook
 ```
+
+The plugin supports Storybook 9, 10 and 11.
 
 Next, register the plugin inside `cappa.config.ts` so that the CLI knows how to discover stories. The
 `storybookUrl` should point at the running Storybook server.
@@ -86,8 +90,8 @@ export default defineConfig({
 
 ## Wire up the Storybook addon
 
-The plugin ships with a Storybook addon that exposes story-level configuration to Cappa. Enable it by
-adding `@cappa/plugin-storybook` to the Storybook addons list:
+The plugin ships with a Storybook addon whose decorator reports each story's `parameters.cappa` to
+Cappa. Every project registers it in `.storybook/main.ts`:
 
 ```ts title=".storybook/main.ts"
 import type { StorybookConfig } from '@storybook/react-vite';
@@ -98,6 +102,90 @@ const config: StorybookConfig = {
 
 export default config;
 ```
+
+Wrapping it in `getAbsolutePath()`, as `storybook init` does for monorepos, works too: the package
+exports a `preview` entry, which is what Storybook 11 resolves for an addon given as a directory.
+
+What else you need depends on how `.storybook/preview.ts` is written. Both styles work with
+Storybook 9, 10 and 11, and story files in either syntax can live side by side.
+
+<Tabs syncKey="csf">
+  <TabItem label="CSF 3">
+
+A preview that default-exports a plain object needs nothing else: Storybook loads the addon's
+decorator from `main.ts`.
+
+```ts title=".storybook/preview.ts"
+import type { Preview } from '@storybook/react-vite';
+
+const preview: Preview = {
+  parameters: {},
+};
+
+export default preview;
+```
+
+Stories set `parameters.cappa` on the story object:
+
+```ts title="Button.stories.ts"
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Button } from './Button';
+
+const meta = { component: Button } satisfies Meta<typeof Button>;
+export default meta;
+
+export const Primary: StoryObj<typeof meta> = {
+  args: { label: 'Button' },
+  parameters: {
+    cappa: { viewport: { width: 200, height: 200 } },
+  },
+};
+```
+
+`parameters` is an untyped record here, so a misspelt option is ignored rather than reported.
+
+  </TabItem>
+  <TabItem label="CSF Next">
+
+A preview built with `definePreview` ([CSF Next](https://storybook.js.org/docs/api/csf/csf-next))
+only uses the addons listed in it: Storybook ignores the preview annotations addons contribute from
+`main.ts`. List cappa there as well — keep it in `main.ts` too, which is what Storybook's own addon
+sync reads:
+
+```ts title=".storybook/preview.ts"
+import cappa from '@cappa/plugin-storybook/preview';
+import { definePreview } from '@storybook/react-vite';
+
+export default definePreview({
+  addons: [cappa()],
+});
+```
+
+Stories pass `parameters.cappa` to `meta.story()`:
+
+```ts title="Button.stories.ts"
+import preview from '../.storybook/preview';
+import { Button } from './Button';
+
+const meta = preview.meta({ component: Button });
+
+export const Primary = meta.story({
+  args: { label: 'Button' },
+  parameters: {
+    cappa: { viewport: { width: 200, height: 200 } },
+  },
+});
+```
+
+`cappa()` types `parameters.cappa` on every `preview.meta()` and `meta.story()`, so a misspelt
+option or a wrong `viewport` is a type error.
+
+  </TabItem>
+</Tabs>
+
+If a story renders without the addon's decorator — the addon is missing from `main.ts`, or from
+`definePreview` — `cappa capture` warns once per run and captures every story with the plugin's
+defaults, ignoring story-level `cappa` parameters.
 
 The addon registers a global decorator that collects parameters for each story. If you need to adjust
 Storybook's runtime when Cappa is in control, you can use the exported `isCappa` helper in
@@ -173,7 +261,8 @@ is the more confusing answer.
 ## Control per-story behaviour
 
 Story-specific parameters can override how Cappa captures each story. Define them in your story file
-under `parameters.cappa`.
+under `parameters.cappa`. Every example has a CSF 3 and a CSF Next tab; picking one switches all of
+them (see [Wire up the Storybook addon](#wire-up-the-storybook-addon) for what CSF Next needs).
 
 | Option | Description | Default |
 | --- | --- | --- |
@@ -190,7 +279,10 @@ under `parameters.cappa`.
 | `variants` | Additional screenshots to capture with overrides. | `[]` |
 | `diff` | Override the global diff configuration for this story. Supports both `{ type: "pixel", ... }` and `{ type: "gmsd", ... }`. | Inherits global `diff` from `cappa.config.ts` |
 
-```ts title="Button.stories.tsx"
+<Tabs syncKey="csf">
+  <TabItem label="CSF 3">
+
+```ts title="Button.stories.ts"
 export const Primary = {
   parameters: {
     cappa: {
@@ -227,6 +319,49 @@ export const Primary = {
 };
 ```
 
+  </TabItem>
+  <TabItem label="CSF Next">
+
+```ts title="Button.stories.ts"
+export const Primary = meta.story({
+  parameters: {
+    cappa: {
+      delay: 250,
+      mask: ['.tooltip'],
+      diff: {
+        // Switch this story to gmsd
+        type: "gmsd",
+        threshold: 0.2,
+        downsample: 1,
+      },
+      variants: [
+        {
+          id: 'mobile',
+          label: 'Mobile',
+          options: {
+            viewport: { width: 375, height: 812 },
+            // Per-variant diff override (can also switch algorithm)
+            diff: {
+              type: "pixel",
+              threshold: 0.25,
+              maxDiffPixels: 10,
+            },
+          },
+        },
+        {
+          id: 'dark-mode',
+          label: 'Dark mode',
+          options: { omitBackground: true },
+        },
+      ],
+    },
+  },
+});
+```
+
+  </TabItem>
+</Tabs>
+
 > parameters are usually typed as any in storybook. To provide better types for cappa parameters, you can
 > overwrite storybook parameters like this:
 >
@@ -245,7 +380,10 @@ export const Primary = {
 
 You can instruct cappa to capture multiple screenshots of a story, e.g. with different viewport:
 
-```ts title="Button.stories.tsx"
+<Tabs syncKey="csf">
+  <TabItem label="CSF 3">
+
+```ts title="Button.stories.ts"
 export const Primary = {
   parameters: {
     cappa: {
@@ -260,6 +398,28 @@ export const Primary = {
   },
 };
 ```
+
+  </TabItem>
+  <TabItem label="CSF Next">
+
+```ts title="Button.stories.ts"
+export const Primary = meta.story({
+  parameters: {
+    cappa: {
+      variants: [
+        {
+          id: 'mobile',
+          label: 'Mobile',
+          options: { viewport: { width: 375, height: 812 } },
+        },
+      ],
+    },
+  },
+});
+```
+
+  </TabItem>
+</Tabs>
 
 The `id` is used to identify the variant, and the `label` is used to display the variant in the report.
 The `options` are mostly the same as the options for the story, but they are applied to the variant.
@@ -278,7 +438,10 @@ You can set the args a story renders with under `parameters.cappa.args`, and ove
 variant through `options.args`. Both merge over the plugin-level `storybook.args` from
 `cappa.config.ts`, so each level only needs to name the args it changes.
 
-```ts title="Button.stories.tsx"
+<Tabs syncKey="csf">
+  <TabItem label="CSF 3">
+
+```ts title="Button.stories.ts"
 export const Primary = {
   parameters: {
     cappa: {
@@ -298,6 +461,32 @@ export const Primary = {
 };
 ```
 
+  </TabItem>
+  <TabItem label="CSF Next">
+
+```ts title="Button.stories.ts"
+export const Primary = meta.story({
+  parameters: {
+    cappa: {
+      variants: [
+        {
+          id: 'small',
+          label: 'Small',
+          options: {
+            args: {
+              size: 'small',
+            },
+          },
+        },
+      ],
+    },
+  },
+});
+```
+
+  </TabItem>
+</Tabs>
+
 Args only work if your component also is supporting these props AND spreads the args to the component.
 
 ### Globals
@@ -306,7 +495,10 @@ Storybook [globals](https://storybook.js.org/docs/essentials/toolbars-and-global
 as args: set them for a story under `parameters.cappa.globals`, or per variant through
 `options.globals`, layered over the plugin-level `storybook.globals`.
 
-```ts title="Button.stories.tsx"
+<Tabs syncKey="csf">
+  <TabItem label="CSF 3">
+
+```ts title="Button.stories.ts"
 export const Primary = {
   parameters: {
     cappa: {
@@ -323,6 +515,30 @@ export const Primary = {
   },
 };
 ```
+
+  </TabItem>
+  <TabItem label="CSF Next">
+
+```ts title="Button.stories.ts"
+export const Primary = meta.story({
+  parameters: {
+    cappa: {
+      variants: [
+        {
+          id: 'dark',
+          label: 'Dark',
+          options: {
+            globals: { theme: 'dark' },
+          },
+        },
+      ],
+    },
+  },
+});
+```
+
+  </TabItem>
+</Tabs>
 
 Args and globals are the only render inputs Storybook decodes from the iframe URL, which is what
 makes them settable per screenshot — unlike parameters, which are fixed when a story is prepared.
@@ -378,7 +594,10 @@ export default defineConfig({
 });
 ```
 
-```ts title="Button.stories.tsx"
+<Tabs syncKey="csf">
+  <TabItem label="CSF 3">
+
+```ts title="Button.stories.ts"
 export const Primary = {
   parameters: {
     cappa: {
@@ -390,6 +609,24 @@ export const Primary = {
 };
 ```
 
+  </TabItem>
+  <TabItem label="CSF Next">
+
+```ts title="Button.stories.ts"
+export const Primary = meta.story({
+  parameters: {
+    cappa: {
+      variants: [
+        { id: 'dark', label: 'Dark', options: { globals: { theme: 'dark' } } },
+      ],
+    },
+  },
+});
+```
+
+  </TabItem>
+</Tabs>
+
 That produces two screenshots per story: `example/button/primary.png` in light and
 `example/button/primary--dark.png` in dark.
 
@@ -397,7 +634,10 @@ That produces two screenshots per story: `example/button/primary.png` in light a
 
 If your story has a play function, cappa will wait for it to complete before capturing the screenshot.
 
-```ts title="Button.stories.tsx"
+<Tabs syncKey="csf">
+  <TabItem label="CSF 3">
+
+```ts title="Button.stories.ts"
 export const Primary = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -405,5 +645,20 @@ export const Primary = {
   },
 };
 ```
+
+  </TabItem>
+  <TabItem label="CSF Next">
+
+```ts title="Button.stories.ts"
+export const Primary = meta.story({
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button"));
+  },
+});
+```
+
+  </TabItem>
+</Tabs>
 
 This allows you to take interactive screenshots of your stories.

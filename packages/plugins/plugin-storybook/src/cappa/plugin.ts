@@ -12,6 +12,7 @@ import type {
   ScreenshotOptionsStorybook,
   StorybookRenderOptions,
 } from "../types";
+import { waitForStoryParameters } from "./story-parameters";
 import { buildStorybookIframeUrl } from "./storybook-url";
 import { buildFilename, freezeUI, waitForVisualIdle } from "./util";
 import { DEFAULT_STORY_WATCH_PATHS, resolveStoryTasks } from "./watch";
@@ -164,6 +165,9 @@ function createLatch<T>() {
 export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
   options,
 ) => {
+  // One warning per run: a missing addon affects every story the same way.
+  let warnedMissingAddon = false;
+
   return {
     name: "StorybookPlugin",
     description:
@@ -309,9 +313,36 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
         const captureStart = performance.now();
         await page.goto(url, { timeout: screenshotTool.connectionTimeout });
 
-        // Get story parameters
-        const storyParameters = await context.latchMap.get(story.id)?.p;
+        // Get story parameters. The decorator reports them; a story it never
+        // runs for must not hang the capture, so give up on it once
+        // Storybook shows the story (or an error) without the decorator.
+        const { parameters: storyParameters, status: parametersStatus } =
+          await waitForStoryParameters(
+            page,
+            currentLatch.p,
+            screenshotTool.connectionTimeout,
+          );
         context.latchMap.delete(story.id);
+
+        if (parametersStatus === "missing-addon") {
+          if (!warnedMissingAddon) {
+            warnedMissingAddon = true;
+            logger.warn(
+              `Story ${story.title} - ${story.name} rendered without the cappa addon, so story-level \`cappa\` parameters (skip, variants, viewport, masks, …) are ignored. ` +
+                `Register it in .storybook/main.ts with \`addons: ["@cappa/plugin-storybook"]\`. ` +
+                `If .storybook/preview.ts uses definePreview (CSF Next), also add it there: ` +
+                `\`import cappa from "@cappa/plugin-storybook/preview"\` and \`definePreview({ addons: [cappa()] })\`.`,
+            );
+          } else {
+            logger.debug(
+              `Story ${story.title} - ${story.name} rendered without the cappa addon`,
+            );
+          }
+        } else if (parametersStatus !== "reported") {
+          logger.debug(
+            `No cappa parameters for story ${story.title} - ${story.name} (${parametersStatus}); capturing with defaults`,
+          );
+        }
 
         const variantParameters = storyParameters?.variants ?? [];
 
