@@ -3,6 +3,8 @@ title: Storybook integration
 description: Configure Cappa to capture Storybook stories with the official plugin and addon.
 ---
 
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+
 The `@cappa/plugin-storybook` package bridges Storybook with Cappa's screenshot pipeline. It fetches
 stories from a running Storybook instance, opens each story in Playwright, and captures images using
 the same comparison workflow as other targets. This guide walks through installing the plugin,
@@ -88,8 +90,8 @@ export default defineConfig({
 
 ## Wire up the Storybook addon
 
-The plugin ships with a Storybook addon that exposes story-level configuration to Cappa. Enable it by
-adding `@cappa/plugin-storybook` to the Storybook addons list:
+The plugin ships with a Storybook addon whose decorator reports each story's `parameters.cappa` to
+Cappa. Every project registers it in `.storybook/main.ts`:
 
 ```ts title=".storybook/main.ts"
 import type { StorybookConfig } from '@storybook/react-vite';
@@ -104,11 +106,51 @@ export default config;
 Wrapping it in `getAbsolutePath()`, as `storybook init` does for monorepos, works too: the package
 exports a `preview` entry, which is what Storybook 11 resolves for an addon given as a directory.
 
-### CSF Next
+What else you need depends on how `.storybook/preview.ts` is written. Both styles work with
+Storybook 9, 10 and 11, and story files in either syntax can live side by side.
 
-If `.storybook/preview.ts` uses `definePreview` ([CSF Next](https://storybook.js.org/docs/api/csf/csf-next)),
-Storybook ignores the preview annotations addons contribute from `main.ts`, so cappa's decorator never
-runs unless you also list the addon in `definePreview`:
+<Tabs syncKey="csf">
+  <TabItem label="Classic preview (CSF 3)">
+
+A preview that default-exports a plain object needs nothing else: Storybook loads the addon's
+decorator from `main.ts`.
+
+```ts title=".storybook/preview.ts"
+import type { Preview } from '@storybook/react-vite';
+
+const preview: Preview = {
+  parameters: {},
+};
+
+export default preview;
+```
+
+Stories set `parameters.cappa` on the story object:
+
+```ts title="Button.stories.ts"
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Button } from './Button';
+
+const meta = { component: Button } satisfies Meta<typeof Button>;
+export default meta;
+
+export const Primary: StoryObj<typeof meta> = {
+  args: { label: 'Button' },
+  parameters: {
+    cappa: { viewport: { width: 200, height: 200 } },
+  },
+};
+```
+
+`parameters` is an untyped record here, so a misspelt option is ignored rather than reported.
+
+  </TabItem>
+  <TabItem label="CSF Next">
+
+A preview built with `definePreview` ([CSF Next](https://storybook.js.org/docs/api/csf/csf-next))
+only uses the addons listed in it: Storybook ignores the preview annotations addons contribute from
+`main.ts`. List cappa there as well — keep it in `main.ts` too, which is what Storybook's own addon
+sync reads:
 
 ```ts title=".storybook/preview.ts"
 import cappa from '@cappa/plugin-storybook/preview';
@@ -119,8 +161,27 @@ export default definePreview({
 });
 ```
 
-This also types `parameters.cappa` on every `preview.meta()` and `meta.story()`, so a typo in a
-variant or a wrong `viewport` is a type error instead of a silently ignored option.
+Stories pass `parameters.cappa` to `meta.story()`:
+
+```ts title="Button.stories.ts"
+import preview from '../.storybook/preview';
+import { Button } from './Button';
+
+const meta = preview.meta({ component: Button });
+
+export const Primary = meta.story({
+  args: { label: 'Button' },
+  parameters: {
+    cappa: { viewport: { width: 200, height: 200 } },
+  },
+});
+```
+
+`cappa()` types `parameters.cappa` on every `preview.meta()` and `meta.story()`, so a misspelt
+option or a wrong `viewport` is a type error.
+
+  </TabItem>
+</Tabs>
 
 If a story renders without the addon's decorator — the addon is missing from `main.ts`, or from
 `definePreview` — `cappa capture` warns once per run and captures every story with the plugin's
@@ -200,7 +261,8 @@ is the more confusing answer.
 ## Control per-story behaviour
 
 Story-specific parameters can override how Cappa captures each story. Define them in your story file
-under `parameters.cappa`.
+under `parameters.cappa`. The examples below use the CSF 3 object syntax; with CSF Next, pass the same
+`parameters` to `meta.story({ ... })` (see [Wire up the Storybook addon](#wire-up-the-storybook-addon)).
 
 | Option | Description | Default |
 | --- | --- | --- |
