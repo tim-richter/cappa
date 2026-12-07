@@ -1,5 +1,8 @@
 import { isCappa } from "@cappa/plugin-storybook/browser";
-import type { Preview } from "@storybook/react-vite";
+import cappa from "@cappa/plugin-storybook/preview";
+import addonA11y from "@storybook/addon-a11y";
+import addonDocs from "@storybook/addon-docs";
+import { definePreview } from "@storybook/react-vite";
 
 if (isCappa()) {
   // cappa is running
@@ -7,7 +10,11 @@ if (isCappa()) {
   // cappa is not running
 }
 
-const preview: Preview = {
+// CSF Next: Storybook ignores the preview annotations addons contribute from
+// main.ts, so every addon with preview annotations — cappa included — is
+// listed here.
+export default definePreview({
+  addons: [addonDocs(), addonA11y(), cappa()],
   parameters: {
     controls: {
       matchers: {
@@ -30,6 +37,4 @@ const preview: Preview = {
       test: "todo",
     },
   },
-};
-
-export default preview;
+});

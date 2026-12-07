@@ -104,6 +104,24 @@ export default config;
 Wrapping it in `getAbsolutePath()`, as `storybook init` does for monorepos, works too: the package
 exports a `preview` entry, which is what Storybook 11 resolves for an addon given as a directory.
 
+### CSF Next
+
+If `.storybook/preview.ts` uses `definePreview` ([CSF Next](https://storybook.js.org/docs/api/csf/csf-next)),
+Storybook ignores the preview annotations addons contribute from `main.ts`, so cappa's decorator never
+runs unless you also list the addon in `definePreview`:
+
+```ts title=".storybook/preview.ts"
+import cappa from '@cappa/plugin-storybook/preview';
+import { definePreview } from '@storybook/react-vite';
+
+export default definePreview({
+  addons: [cappa()],
+});
+```
+
+This also types `parameters.cappa` on every `preview.meta()` and `meta.story()`, so a typo in a
+variant or a wrong `viewport` is a type error instead of a silently ignored option.
+
 The addon registers a global decorator that collects parameters for each story. If you need to adjust
 Storybook's runtime when Cappa is in control, you can use the exported `isCappa` helper in
 `.storybook/preview.ts`:

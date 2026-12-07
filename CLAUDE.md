@@ -82,7 +82,7 @@ Two-phase Storybook plugin:
 1. **discover** — queries the Storybook API to list all stories
 2. **execute** — navigates to each story URL and calls `ScreenshotTool.captureScreenshot`
 
-Also exports a Storybook addon entry (`./browser`) for in-browser usage. The `./preview` export is the addon's preview annotations (the decorator); Storybook 11 needs it to resolve the addon when `main.ts` passes a package directory (`getAbsolutePath()`). Built with tsdown; peer dep `storybook ^9 || ^10 || ^11`.
+Also exports a Storybook addon entry (`./browser`) for in-browser usage. The `./preview` export is the addon's preview annotations (the decorator) as named exports, plus a default `cappa()` CSF Next addon (`definePreviewAddon`, types `parameters.cappa`) — with `definePreview`, Storybook ignores preset `previewAnnotations`, so users must list `cappa()` there. Storybook 11 also needs `./preview` to resolve the addon when `main.ts` passes a package directory (`getAbsolutePath()`). Built with tsdown; peer dep `storybook ^9 || ^10 || ^11`.
 
 ### `@cappa/plugin-pages`
 Captures screenshots of an arbitrary list of URLs. Exported as `cappaPluginPages({ pages: [...] })`. Supports per-page `name`, viewport overrides, masks, delays, and configurable wait strategies (e.g. wait for network/visual idle). Each page becomes a discover task; execute navigates, freezes UI animations, applies the wait strategy, and calls `ScreenshotTool.captureWithVariants`.
