@@ -122,6 +122,10 @@ export default definePreview({
 This also types `parameters.cappa` on every `preview.meta()` and `meta.story()`, so a typo in a
 variant or a wrong `viewport` is a type error instead of a silently ignored option.
 
+If a story renders without the addon's decorator — the addon is missing from `main.ts`, or from
+`definePreview` — `cappa capture` warns once per run and captures every story with the plugin's
+defaults, ignoring story-level `cappa` parameters.
+
 The addon registers a global decorator that collects parameters for each story. If you need to adjust
 Storybook's runtime when Cappa is in control, you can use the exported `isCappa` helper in
 `.storybook/preview.ts`:

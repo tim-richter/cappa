@@ -2,14 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cappaPluginStorybook, type StorybookStory } from "./plugin";
 import { buildStorybookIframeUrl } from "./storybook-url";
 
-// Mock the logger
+// Mock the logger — one instance, so tests can assert on what was logged
+const logger = vi.hoisted(() => ({
+  debug: vi.fn(),
+  start: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+}));
 vi.mock("@cappa/logger", () => ({
-  getLogger: () => ({
-    debug: vi.fn(),
-    start: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  }),
+  getLogger: () => logger,
 }));
 
 vi.mock("./util", () => ({
@@ -515,6 +516,44 @@ describe("console logging configuration", () => {
     expect(variantsWithUrls[0].filename).toBe("button--primary.png-mobile.png");
   });
 
+  it("captures a story the addon never reports for, warning once per run", async () => {
+    const plugin = cappaPluginStorybook({
+      storybookUrl: "http://localhost:6006",
+    });
+
+    const page = createPage() as any;
+    // No decorator: nothing calls __cappa_parameters, and Storybook shows
+    // the story anyway.
+    page.goto = vi.fn(async () => {});
+    page.waitForFunction = vi.fn(async () => ({
+      jsonValue: async () => "main",
+    }));
+
+    const screenshotTool = createScreenshotTool();
+    const context = (await plugin.initPage?.(page, screenshotTool as any)) ?? {
+      latchMap: new Map(),
+    };
+
+    await plugin.execute(createTask(), page, screenshotTool as any, context);
+    await plugin.execute(createTask(), page, screenshotTool as any, context);
+
+    expect(screenshotTool.captureWithVariants).toHaveBeenCalledTimes(2);
+    const [, , , baseOptions, variantsWithUrls] = (
+      screenshotTool.captureWithVariants as any
+    ).mock.calls[0];
+    expect(variantsWithUrls).toEqual([]);
+    expect(baseOptions.mask).toBeUndefined();
+
+    const addonWarnings = logger.warn.mock.calls.filter(([message]) =>
+      String(message).includes("rendered without the cappa addon"),
+    );
+    expect(addonWarnings).toHaveLength(1);
+    expect(addonWarnings[0]?.[0]).toContain(
+      "definePreview({ addons: [cappa()] })",
+    );
+    expect(context.latchMap.size).toBe(0);
+  });
+
   it("logs console events by default", async () => {
     const plugin = cappaPluginStorybook({
       storybookUrl: "http://localhost:6006",
@@ -896,6 +935,8 @@ describe("cappaPluginStorybook - execute", () => {
       goto: vi.fn().mockResolvedValue(undefined),
       setViewportSize: vi.fn().mockResolvedValue(undefined),
       evaluate: vi.fn().mockResolvedValue(false),
+      // Storybook never finishes showing the story: the latch answers first
+      waitForFunction: vi.fn(() => new Promise(() => {})),
       on: vi.fn(),
     } as any;
   }
