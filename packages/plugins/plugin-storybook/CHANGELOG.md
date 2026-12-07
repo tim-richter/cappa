@@ -1,5 +1,16 @@
 # @cappa/plugin-storybook
 
+## 0.14.0
+
+### Minor Changes
+
+- eaa41b7: Support Storybook 11. The `storybook` peer range is now `^9 || ^10 || ^11`, and the package exports a `./preview` entry (the addon's decorator). Storybook 11 no longer resolves an addon given as a package directory through its `main` field, so `getAbsolutePath("@cappa/plugin-storybook")` in `.storybook/main.ts` silently skipped the addon — and with it every story's `cappa` parameters — until now.
+- eaa41b7: Support CSF Next. `@cappa/plugin-storybook/preview` now default-exports a `cappa()` addon for `definePreview({ addons: [cappa()] })`, which also types `parameters.cappa` on metas and stories. Storybook ignores the preview annotations an addon contributes from `main.ts` once the preview uses `definePreview`, so until now cappa's decorator never ran in CSF Next projects and every story's `cappa` parameters were ignored.
+
+### Patch Changes
+
+- eaa41b7: Warn when a story renders without the cappa addon instead of hanging. The plugin waited for the addon's decorator to report each story's `cappa` parameters, so a missing addon (not in `main.ts`, or not in `definePreview({ addons })` under CSF Next) stalled the capture. It now notices when Storybook shows the story (or an error) without the decorator, warns once per run with how to register the addon, and captures with the defaults.
+
 ## 0.13.1
 
 ### Patch Changes
