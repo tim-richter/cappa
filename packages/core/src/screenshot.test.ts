@@ -736,7 +736,10 @@ describe("ScreenshotTool browser config", () => {
   const createFakeBrowser = () => {
     const listeners: Record<string, Listener[]> = {};
     const contextOptions: unknown[] = [];
-    const contexts: Array<{ setDefaultTimeout: ReturnType<typeof vi.fn> }> = [];
+    const contexts: Array<{
+      close: ReturnType<typeof vi.fn>;
+      setDefaultTimeout: ReturnType<typeof vi.fn>;
+    }> = [];
 
     const browser = {
       on: vi.fn((event: string, listener: Listener) => {
@@ -834,6 +837,47 @@ describe("ScreenshotTool browser config", () => {
     await tool.init();
 
     expect(launch).toHaveBeenCalledWith({ args: ["--foo"], headless: false });
+  });
+
+  it("creates and closes separate contexts for an attached Chromium", async () => {
+    const { browser, contexts } = createFakeBrowser();
+    const connectOverCDP = vi
+      .spyOn(chromium, "connectOverCDP")
+      .mockResolvedValue(browser as never);
+    const endpointURL = "wss://browser.example/session";
+    const tool = new ScreenshotTool({
+      outputDir: "/tmp",
+      browser: {
+        provider: playwright({ cdpOptions: { endpointURL, timeout: 2_000 } }),
+      },
+    });
+
+    await tool.init();
+    await tool.close();
+
+    expect(connectOverCDP).toHaveBeenCalledWith(endpointURL, {
+      noDefaults: true,
+      timeout: 2_000,
+    });
+    expect(contexts).toHaveLength(2);
+    for (const context of contexts)
+      expect(context.close).toHaveBeenCalledOnce();
+    expect(browser.close).toHaveBeenCalledOnce();
+  });
+
+  it("omits the bearer endpoint from CDP connection errors", async () => {
+    const endpointURL = "wss://browser.example/path-that-is-a-secret";
+    vi.spyOn(chromium, "connectOverCDP").mockRejectedValue(
+      new Error(`cannot connect to ${endpointURL}`),
+    );
+    const tool = new ScreenshotTool({
+      outputDir: "/tmp",
+      browser: { provider: playwright({ cdpOptions: { endpointURL } }) },
+    });
+
+    await expect(tool.init()).rejects.toThrow(
+      /^Could not connect to Chromium over CDP\. Check the browser endpoint, credentials, and reachability\.$/,
+    );
   });
 
   it("connects when wsEndpoint is set, forwarding launch options in a header", async () => {

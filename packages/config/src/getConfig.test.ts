@@ -483,6 +483,23 @@ test("resolves the browser block with its defaults", async () => {
   });
 });
 
+test("does not include CDP credentials in debug configuration output", async () => {
+  const endpointURL = "wss://browser.example/private-path";
+  const resolved = await getConfig({
+    config: defineConfig({
+      browser: { provider: playwright({ cdpOptions: { endpointURL } }) },
+    }),
+    filepath: "./cappa.config.ts",
+  });
+
+  expect(resolved.browser.provider.options.cdpOptions?.endpointURL).toBe(
+    endpointURL,
+  );
+  const logged = JSON.parse(debugMock.mock.lastCall?.[1]);
+  expect(logged.browser.provider.options.cdpOptions).toBe("[redacted]");
+  expect(JSON.stringify(logged)).not.toContain(endpointURL);
+});
+
 test("rejects more than one browser instance", async () => {
   await expect(
     getConfig({

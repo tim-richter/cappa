@@ -721,6 +721,33 @@ restarts while `cappa review` or watch mode keeps the browser warm, the next run
 instead of failing. Under [`cappa serve`](/remote-capture), the host's config owns the
 browser, the same way it owns plugins.
 
+### Attach to a running Chromium over CDP
+
+Use `cdpOptions.endpointURL` when you have a browser-level Chrome DevTools Protocol (CDP) URL
+from an existing Chromium, such as a [hosted virtual browser](https://cloudbrowser.tv/virtual-browser#virtual-browser-automation).
+This mode requires `playwright-core` 1.60 or newer and can take an optional `cdpOptions.timeout`
+in milliseconds. Use `connectOptions.wsEndpoint` for a Playwright server instead.
+
+```ts
+import { defineConfig } from '@cappa/core';
+import { playwright } from '@cappa/core/playwright';
+
+const endpointURL = process.env.CAPPA_CHROMIUM_CDP_URL;
+if (!endpointURL) throw new Error('Set CAPPA_CHROMIUM_CDP_URL');
+
+export default defineConfig({
+  browser: {
+    provider: playwright({ cdpOptions: { endpointURL } }),
+  },
+});
+```
+
+Keep bearer URLs in secret configuration. Cappa creates fresh capture contexts and closes them
+when it disconnects. The browser and its existing tabs stay with their owner. Configure launch
+options on that browser. It must be able to reach the pages under test itself because CDP mode
+does not tunnel the test runner's localhost. Use `cdpOptions` separately from `connectOptions`
+and `container`.
+
 ### Running the browser in a container
 
 `container` does the version matching for you: cappa reads the installed `playwright-core`
