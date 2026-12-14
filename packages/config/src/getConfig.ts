@@ -132,7 +132,11 @@ export async function getConfig(
 
   getLogger().debug(
     "Configuration loaded:",
-    JSON.stringify(configWithDefaults, null, 2),
+    JSON.stringify(
+      configWithDefaults,
+      (key, value) => (key === "cdpOptions" ? "[redacted]" : value),
+      2,
+    ),
   );
 
   return configWithDefaults;

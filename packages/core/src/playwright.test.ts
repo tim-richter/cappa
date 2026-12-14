@@ -81,6 +81,34 @@ describe("resolveBrowserConfig", () => {
       }),
     ).toThrow(/unknown provider "webdriverio"/);
   });
+
+  it.each([
+    {
+      provider: playwright({
+        cdpOptions: { endpointURL: "file:///tmp/debug" },
+      }),
+    },
+    {
+      provider: playwright({
+        cdpOptions: { endpointURL: "ws://localhost:9222/debug" },
+        connectOptions: { wsEndpoint: "ws://localhost:3000/" },
+      }),
+    },
+    {
+      provider: playwright({
+        cdpOptions: { endpointURL: "ws://localhost:9222/debug" },
+        container: true,
+      }),
+    },
+    {
+      provider: playwright({
+        cdpOptions: { endpointURL: "ws://localhost:9222/debug" },
+      }),
+      instances: [{ browser: "firefox" }] as [{ browser: "firefox" }],
+    },
+  ])("rejects unsupported CDP configurations", (config) => {
+    expect(() => resolveBrowserConfig(config)).toThrow(/cdpOptions/);
+  });
 });
 
 describe("resolveContainerOptions", () => {

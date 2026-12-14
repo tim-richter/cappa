@@ -23,6 +23,8 @@ export type PlaywrightProviderOptions = {
    * `playwright run-server`).
    */
   connectOptions?: ConnectOptions & { wsEndpoint?: string };
+  /** Connect to an existing Chromium over CDP instead of launching a browser. */
+  cdpOptions?: { endpointURL: string; timeout?: number };
   /**
    * Passed to `browser.newContext()`, merged over cappa's defaults
    * (`reducedMotion: "reduce"`, `deviceScaleFactor: 2`). `viewport` is
@@ -308,7 +310,8 @@ export function resolveBrowserConfig(
     );
   }
 
-  resolveContainerOptions(provider.options?.container, {});
+  const options = provider.options ?? {};
+  const container = resolveContainerOptions(options.container, {});
 
   const [instance] = instances as [BrowserInstance];
   if (!BROWSER_NAMES.includes(instance.browser)) {
@@ -317,8 +320,32 @@ export function resolveBrowserConfig(
     );
   }
 
+  if (options.cdpOptions !== undefined) {
+    if (
+      instance.browser !== "chromium" ||
+      options.connectOptions ||
+      container
+    ) {
+      throw new Error(
+        "Invalid browser config: cdpOptions requires Chromium and cannot be combined with connectOptions or container.",
+      );
+    }
+    const value = options.cdpOptions?.endpointURL;
+    const endpoint =
+      typeof value === "string" && URL.canParse(value) ? new URL(value) : null;
+    if (
+      !endpoint ||
+      !["http:", "https:", "ws:", "wss:"].includes(endpoint.protocol) ||
+      endpoint.hash
+    ) {
+      throw new Error(
+        "Invalid browser config: cdpOptions.endpointURL must be an HTTP(S) or WebSocket URL without a fragment.",
+      );
+    }
+  }
+
   return {
-    provider: { name: "playwright", options: provider.options ?? {} },
+    provider: { name: "playwright", options },
     headless: config.headless ?? true,
     instances: [{ browser: instance.browser }],
   };

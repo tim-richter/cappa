@@ -391,7 +391,7 @@ class ScreenshotTool {
       throw new Error(`Unsupported browser type: ${this.browserType}`);
     }
 
-    const { launchOptions, connectOptions, contextOptions } =
+    const { launchOptions, connectOptions, cdpOptions, contextOptions } =
       this.browserConfig.provider.options;
     const launch = { ...launchOptions, headless: this.headless };
 
@@ -429,7 +429,27 @@ class ScreenshotTool {
     }
 
     let browser: Browser;
-    if (connect) {
+    if (cdpOptions) {
+      const version = installedPlaywrightVersion();
+      const [major = 0, minor = 0] = (version ?? "").split(".").map(Number);
+      if (!(major > 1 || (major === 1 && minor >= 60))) {
+        throw new Error(
+          "Connecting over CDP requires playwright-core 1.60 or newer.",
+        );
+      }
+      try {
+        // Leave the attached browser's default context unchanged.
+        browser = await chromium.connectOverCDP(cdpOptions.endpointURL, {
+          noDefaults: true,
+          timeout: cdpOptions.timeout,
+        });
+      } catch {
+        // Playwright's connection error can contain a bearer URL or headers.
+        throw new Error(
+          "Could not connect to Chromium over CDP. Check the browser endpoint, credentials, and reachability.",
+        );
+      }
+    } else if (connect) {
       const { wsEndpoint, ...options } = connect;
       try {
         browser = await browserType.connect(wsEndpoint, {
@@ -464,17 +484,25 @@ class ScreenshotTool {
       }
     });
 
-    // A custom user agent needs no measuring — it is used as given.
-    if (!contextOptions?.userAgent) {
-      const tempCtx = await browser.newContext();
-      const tempPage = await tempCtx.newPage();
-      this.defaultUserAgent = await tempPage.evaluate(
-        () => navigator.userAgent,
-      );
-      await tempCtx.close();
-    }
+    try {
+      // A custom user agent needs no measuring — it is used as given.
+      if (!contextOptions?.userAgent) {
+        const tempCtx = await browser.newContext();
+        try {
+          const tempPage = await tempCtx.newPage();
+          this.defaultUserAgent = await tempPage.evaluate(
+            () => navigator.userAgent,
+          );
+        } finally {
+          await tempCtx.close();
+        }
+      }
 
-    await this.createContexts();
+      await this.createContexts();
+    } catch (error) {
+      await this.close();
+      throw error;
+    }
   }
 
   /**
