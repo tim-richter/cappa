@@ -1,5 +1,11 @@
 # @cappa/core
 
+## 0.22.0
+
+### Minor Changes
+
+- 3648eca: Capture screenshots in an externally managed Chromium browser with `playwright({ cdpOptions: { endpointURL } })`. Cappa closes its own contexts and leaves the browser running. Keep the CDP endpoint out of connection errors and configuration logs.
+
 ## 0.21.0
 
 ### Minor Changes
