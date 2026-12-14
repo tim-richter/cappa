@@ -1,5 +1,12 @@
 # @cappa/plugin-pages
 
+## 0.5.2
+
+### Patch Changes
+
+- Updated dependencies [3648eca]
+  - @cappa/core@0.22.0
+
 ## 0.5.1
 
 ### Patch Changes

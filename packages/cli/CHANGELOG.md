@@ -1,5 +1,15 @@
 # @cappa/cli
 
+## 0.21.1
+
+### Patch Changes
+
+- Updated dependencies [3648eca]
+  - @cappa/core@0.22.0
+  - @cappa/config@0.5.2
+  - @cappa/server@0.11.2
+  - @cappa/client@0.11.0
+
 ## 0.21.0
 
 ### Minor Changes

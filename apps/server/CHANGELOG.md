@@ -1,5 +1,13 @@
 # @cappa/server
 
+## 0.11.2
+
+### Patch Changes
+
+- Updated dependencies [3648eca]
+  - @cappa/core@0.22.0
+  - @cappa/protocol@0.11.0
+
 ## 0.11.1
 
 ### Patch Changes
