@@ -724,7 +724,8 @@ browser, the same way it owns plugins.
 ### Attach to a running Chromium over CDP
 
 Use `cdpOptions.endpointURL` when you have a browser-level Chrome DevTools Protocol (CDP) URL
-from an existing Chromium, such as a [hosted virtual browser](https://cloudbrowser.tv/virtual-browser#virtual-browser-automation).
+from an existing Chromium, such as one started with `--remote-debugging-port` or a hosted
+browser service.
 This mode requires `playwright-core` 1.60 or newer and can take an optional `cdpOptions.timeout`
 in milliseconds. Use `connectOptions.wsEndpoint` for a Playwright server instead.
 
