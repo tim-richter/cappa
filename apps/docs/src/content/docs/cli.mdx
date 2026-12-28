@@ -6,6 +6,10 @@ description: Understand the capture, review, and approve commands that power Cap
 Cappa provides a focused CLI with commands that mirror the visual regression lifecycle. Each command
 operates on the screenshots defined in your `cappa.config.ts` file.
 
+When a command fails — no config file, a config that does not load, a taken port — Cappa prints the
+error message to stderr and exits with code 1. Add `--log-level 4` before the command to also see
+the stack trace, for example `cappa --log-level 4 capture`.
+
 ## `cappa capture`
 
 Runs Playwright to render every configured scenario and writes the resulting images to the

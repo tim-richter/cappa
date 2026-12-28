@@ -331,7 +331,7 @@ vi.mock("chalk", () => ({
   gray: identity,
 }));
 
-let run: () => Promise<void>;
+let run: typeof import("./index").run;
 const originalArgv = [...process.argv];
 
 beforeAll(async () => {
@@ -1653,5 +1653,32 @@ describe("cappa CLI", () => {
     expect(loggerInstance.warn).toHaveBeenCalledWith(
       "cappa relies on playwright to capture screenshots. Please install playwright and browsers before running cappa.",
     );
+  });
+
+  test("a failing command prints its message and exits 1 instead of rejecting", async () => {
+    const error = new Error("Config not found. Please create a config file.");
+    loadConfigMock.mockRejectedValue(error);
+    getConfigMock.mockRejectedValue(error);
+    const exitFn = vi.fn();
+
+    process.argv = ["node", "cappa", "status"];
+    await run(exitFn);
+
+    expect(loggerInstance.error).toHaveBeenCalledExactlyOnceWith(error.message);
+    expect(loggerInstance.debug).toHaveBeenCalledWith(error);
+    expect(exitFn).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  test("a command that throws a non-Error still reports it", async () => {
+    getConfigMock.mockRejectedValue("plain string");
+    const exitFn = vi.fn();
+
+    process.argv = ["node", "cappa", "status"];
+    await run(exitFn);
+
+    expect(loggerInstance.error).toHaveBeenCalledExactlyOnceWith(
+      "plain string",
+    );
+    expect(exitFn).toHaveBeenCalledExactlyOnceWith(1);
   });
 });
