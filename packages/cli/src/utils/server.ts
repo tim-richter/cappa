@@ -329,7 +329,8 @@ export async function startServer(
 
 /**
  * `startServer` for a CLI command: a taken port is a one-line error and exit
- * code 1, not a stack trace. Anything else is a bug and keeps its stack.
+ * code 1. Anything else is a bug and is left to `run()`, which logs its stack
+ * at debug level.
  */
 export async function startServerOrExit(
   options: StartServerOptions,

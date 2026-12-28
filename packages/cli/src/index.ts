@@ -1,4 +1,4 @@
-import { initLogger } from "@cappa/logger";
+import { getLogger, initLogger } from "@cappa/logger";
 import { Command } from "commander";
 import { version } from "../package.json";
 import { registerAgentCommand } from "./commands/agent";
@@ -107,6 +107,22 @@ program
   .description("Initialize Cappa in the current directory")
   .action(init);
 
-export async function run(): Promise<void> {
-  await program.parseAsync();
+/**
+ * Run the CLI. A command that throws prints its message and exits 1; the stack
+ * is only useful for debugging cappa itself, so it is logged at debug level.
+ *
+ * Exits explicitly rather than setting `process.exitCode`: a failed command may
+ * leave handles open (a browser, a server) that would keep the process alive.
+ */
+export async function run(
+  exitFn: (code: number) => void = process.exit,
+): Promise<void> {
+  try {
+    await program.parseAsync();
+  } catch (error) {
+    const logger = getLogger();
+    logger.error(error instanceof Error ? error.message : String(error));
+    logger.debug(error);
+    exitFn(1);
+  }
 }
