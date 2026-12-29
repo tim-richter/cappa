@@ -2,6 +2,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { compare as blazediffCompare } from "@blazediff/core-native";
+import sharp from "sharp";
 import {
   afterAll,
   beforeAll,
@@ -67,6 +68,17 @@ async function createRectPNG(
   }
 
   return png.toBuffer();
+}
+
+/** A blue circle on white with an anti-aliased edge, centred at `cx`. */
+async function createCirclePNG(cx: number): Promise<Buffer> {
+  return sharp(
+    Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="#fff"/><circle cx="${cx}" cy="60" r="40" fill="#2563eb"/></svg>`,
+    ),
+  )
+    .png()
+    .toBuffer();
 }
 
 async function createGradientPNG(
@@ -313,6 +325,67 @@ describe("compare", () => {
 
       expect(result).toBeDefined();
       expect(result.diffBuffer).toEqual(undefined);
+    });
+
+    it("ignores anti-aliased pixels unless includeAA is set", async () => {
+      // The same circle, nudged by a fraction of a pixel: only its
+      // anti-aliased edge differs.
+      const before = await createCirclePNG(60);
+      const after = await createCirclePNG(60.3);
+
+      const byDefault = await compareImages(before, after, true, {
+        interpret: true,
+      });
+      const excluded = await compareImages(before, after, true, {
+        includeAA: false,
+      });
+      const included = await compareImages(before, after, true, {
+        includeAA: true,
+        interpret: true,
+      });
+
+      expect(byDefault.numDiffPixels).toBe(0);
+      expect(byDefault.passed).toBe(true);
+      expect(excluded.numDiffPixels).toBe(0);
+      expect(included.numDiffPixels).toBeGreaterThan(0);
+      expect(included.passed).toBe(false);
+      // The interpretation counts the same pixels as the diff.
+      expect(included.interpretation?.diffCount).toBe(included.numDiffPixels);
+    });
+
+    it("still reports a real change when anti-aliased pixels are ignored", async () => {
+      const before = await createRectPNG(60, 60, [10, 10, 40, 1]);
+      const after = await createRectPNG(60, 60, [10, 30, 40, 1]);
+
+      const result = await compareImages(before, after, true, {
+        interpret: true,
+      });
+
+      expect(result.passed).toBe(false);
+      expect(result.numDiffPixels).toBeGreaterThan(0);
+      expect(result.interpretation?.diffCount).toBe(result.numDiffPixels);
+    });
+
+    it("compresses the diff image", async () => {
+      const width = 400;
+      const height = 400;
+      const before = await createRectPNG(width, height, [10, 10, 40, 40]);
+      const after = await createRectPNG(width, height, [10, 10, 80, 80]);
+
+      const { diffBuffer } = await compareImages(before, after, true);
+      const uncompressed = await compareImages(before, after, true, {
+        compression: 0,
+      } as CompareOptions);
+
+      const rawSize = width * height * 4;
+      expect(diffBuffer?.length).toBeLessThan(rawSize / 20);
+      expect(uncompressed.diffBuffer?.length).toBeGreaterThan(rawSize / 20);
+      if (!diffBuffer || !uncompressed.diffBuffer) throw new Error("No diff");
+      const [a, b] = await Promise.all([
+        CappaPNG.load(diffBuffer),
+        CappaPNG.load(uncompressed.diffBuffer),
+      ]);
+      expect(a.data.equals(b.data)).toBe(true);
     });
 
     it("should handle identical file paths", async () => {

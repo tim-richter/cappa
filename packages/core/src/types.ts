@@ -38,6 +38,8 @@ export interface DiffConfig {
    * Include anti-aliased pixels in diff count
    * Default = false
    *
+   * When false, anti-aliased pixels are detected and ignored.
+   *
    * For most users this should be false, because it makes comparisons very sensitive to sub-pixel differences of
    * fonts and other UI elements.
    */

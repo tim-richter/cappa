@@ -82,6 +82,28 @@ describe("runAgentCheck", () => {
     ).resolves.toBe("*\n");
   });
 
+  it("locates regions with the project's includeAA setting", async () => {
+    const circle = (cx: number) =>
+      `${BASE}<circle cx="${cx}" cy="150" r="60" fill="#2563eb"/>`;
+    await changed(
+      "nudged",
+      await png(400, 300, circle(200)),
+      await png(400, 300, circle(200.3)),
+    );
+
+    const pixelCount = async (includeAA?: boolean) => {
+      const report = await runAgentCheck({
+        outputDir,
+        diff: { type: "pixel", includeAA },
+      });
+      return report.entries[0]?.numDiffPixels;
+    };
+
+    expect(await pixelCount()).toBe(0);
+    expect(await pixelCount(false)).toBe(0);
+    expect(await pixelCount(true)).toBeGreaterThan(0);
+  });
+
   it("writes a judgment request with tiles for every changed screenshot", async () => {
     await changed(
       "components/card",
