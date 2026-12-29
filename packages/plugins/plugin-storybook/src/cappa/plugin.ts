@@ -121,6 +121,10 @@ export interface StorybookPluginOptions {
    * (s) => s.title === 'Input'.
    */
   excludeStories?: (story: StoryFilterContext) => boolean;
+  /**
+   * Viewport for stories that set none. Overrides `screenshot.viewport` in the
+   * cappa config for this plugin.
+   */
   defaultViewport?: { width: number; height: number };
   /**
    * Extra conditions every story waits for before it is captured. A story or
@@ -383,7 +387,9 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
         }
 
         const resolvedViewport =
-          storyParameters?.viewport ?? screenshotTool.viewport;
+          storyParameters?.viewport ??
+          options?.defaultViewport ??
+          screenshotTool.viewport;
 
         await page.setViewportSize(resolvedViewport);
 
@@ -524,7 +530,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
           delay: storyParameters?.delay,
           omitBackground: storyParameters?.omitBackground,
           skip: storyParameters?.skip,
-          viewport: storyParameters?.viewport ?? screenshotTool.viewport,
+          viewport: resolvedViewport,
           mask: toLocatorMask(storyParameters?.mask),
         };
 

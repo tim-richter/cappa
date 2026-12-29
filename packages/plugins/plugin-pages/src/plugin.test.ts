@@ -201,6 +201,11 @@ describe("cappaPluginPages", () => {
         width: 375,
         height: 667,
       });
+      // Loaded at that size, so the waits after navigating settle it.
+      expect(page.setViewportSize).toHaveBeenCalledOnce();
+      expect(page.setViewportSize.mock.invocationCallOrder[0]).toBeLessThan(
+        page.goto.mock.invocationCallOrder[0],
+      );
     });
 
     it("converts mask selectors to locators", async () => {

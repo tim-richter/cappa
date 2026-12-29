@@ -47,8 +47,8 @@ You can add additional plugin options to filter the stories that are captured:
   variants can override it with their own `crop` parameter.
 - **`wait`** – Extra conditions every story waits for before it is captured: `waitForNetworkIdle`,
   `waitForSelector`, `waitForTimeout`. See [Waiting for a story to settle](#waiting-for-a-story-to-settle).
-- **`defaultViewport`** – Override the default Playwright viewport when a story does not supply its
-  own settings.
+- **`defaultViewport`** – `{ width, height }` for stories that do not set their own `viewport`,
+  overriding [`screenshot.viewport`](/configuration#screenshotviewport).
 - **`storybook`** – Render options applied to every story URL: `viewMode`, `args`, `globals`,
   `query`, `fullscreen`, and `singleStory`. Set `globals` here to pick the baseline that variants
   override — see [Globals](#globals).
@@ -315,7 +315,7 @@ them (see [Wire up the Storybook addon](#wire-up-the-storybook-addon) for what C
 | `scale` | `'css'` or `'device'` pixels. See [`screenshot.scale`](/configuration#screenshotscale). | Global `screenshot.scale` |
 | `mask` | Array of selectors to blur or hide in the screenshot, on top of elements with a [`data-cappa-mask`](#masking-from-the-markup) attribute. | `[]` |
 | `omitBackground` | Capture the page with a transparent background. | `false` |
-| `viewport` | Override the viewport size for the story. | Playwright default |
+| `viewport` | Override the viewport size for the story. | Plugin `defaultViewport`, then global `screenshot.viewport` |
 | `args` | Storybook args to render the story with, merged over `storybook.args` from `cappa.config.ts`. | `{}` |
 | `globals` | Storybook globals to render the story with, merged over `storybook.globals` from `cappa.config.ts`. | `{}` |
 | `variants` | Additional screenshots to capture with overrides. | `[]` |

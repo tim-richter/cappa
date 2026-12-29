@@ -92,6 +92,18 @@ export const cappaPluginPages: Plugin<PagesPluginOptions> = (options) => {
       try {
         const captureStart = performance.now();
 
+        // Resolve screenshot options
+        const mergedOptions = {
+          ...options?.defaults,
+          ...entry.options,
+        };
+
+        // Before navigating, so the page loads — and the waits below settle —
+        // at the size it is captured at. Always set: the pooled page may still
+        // have the previous task's viewport.
+        const viewport = mergedOptions.viewport ?? screenshotTool.viewport;
+        await page.setViewportSize(viewport);
+
         // Navigate to the page
         await page.goto(entry.url, {
           waitUntil: "domcontentloaded",
@@ -104,12 +116,6 @@ export const cappaPluginPages: Plugin<PagesPluginOptions> = (options) => {
         // Apply the resolved wait strategy
         const waitStrategy = resolveWaitStrategy(options?.wait, entry.wait);
         await applyWaitStrategy(page, waitStrategy);
-
-        // Resolve screenshot options
-        const mergedOptions = {
-          ...options?.defaults,
-          ...entry.options,
-        };
 
         // Convert CSS selector masks to Playwright Locators
         const toLocatorMask = (mask?: string[]) =>
@@ -126,14 +132,9 @@ export const cappaPluginPages: Plugin<PagesPluginOptions> = (options) => {
           scale: mergedOptions.scale,
           delay: mergedOptions.delay,
           omitBackground: mergedOptions.omitBackground,
-          viewport: mergedOptions.viewport ?? screenshotTool.viewport,
+          viewport,
           mask: toLocatorMask(mergedOptions.mask),
         };
-
-        // Set viewport before capture
-        const resolvedViewport =
-          mergedOptions.viewport ?? screenshotTool.viewport;
-        await page.setViewportSize(resolvedViewport);
 
         const captureExtras: ScreenshotCaptureExtras = {
           saveDiffImage: true,

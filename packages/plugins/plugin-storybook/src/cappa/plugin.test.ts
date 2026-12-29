@@ -545,15 +545,31 @@ describe("console logging configuration", () => {
       screenshotTool as any,
       context,
     );
-    const extras = (screenshotTool.captureWithVariants as any).mock
-      .calls[0][5] as {
+    const call = (screenshotTool.captureWithVariants as any).mock.calls[0];
+    const extras = call[5] as {
       variants: Record<
         string,
         { waitForStability: (page: unknown) => Promise<void> }
       >;
     };
-    return { page, extras };
+    return { page, extras, baseOptions: call[3] };
   };
+
+  it("uses a story's viewport, then defaultViewport, then the config's", async () => {
+    const story = { width: 300, height: 200 };
+    const plugin = { width: 800, height: 600 };
+    const cases = [
+      [{ defaultViewport: plugin }, { viewport: story }, story],
+      [{ defaultViewport: plugin }, {}, plugin],
+      [{}, {}, { width: 1024, height: 768 }],
+    ] as const;
+
+    for (const [options, parameters, expected] of cases) {
+      const { page, baseOptions } = await executeWith(options, parameters);
+      expect(page.setViewportSize).toHaveBeenCalledWith(expected);
+      expect(baseOptions.viewport).toEqual(expected);
+    }
+  });
 
   it("waits for the play function of a variant, not only the base shot", async () => {
     const page = createPage();
