@@ -32,6 +32,13 @@ describe("configToEngineOptions", () => {
     expect(path.isAbsolute(options.outputDir)).toBe(true);
   });
 
+  it("passes deterministic through", () => {
+    const deterministic = { time: 0, seed: 3 };
+    expect(
+      configToEngineOptions(config({ deterministic })).deterministic,
+    ).toEqual(deterministic);
+  });
+
   it("leaves an already-absolute outputDir alone", () => {
     const options = configToEngineOptions(
       config({ outputDir: "/tmp/screenshots" }),

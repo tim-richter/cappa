@@ -45,6 +45,7 @@ const base = {
   runArgs: [],
   readyTimeout: 10_000,
   sleep: async () => {},
+  readEndpointPath: async () => "/secret",
 };
 
 const name = containerName(
@@ -110,7 +111,7 @@ describe("ensurePlaywrightContainer", () => {
     });
 
     expect(container).toMatchObject({
-      wsEndpoint: "ws://127.0.0.1:49153/",
+      wsEndpoint: "ws://127.0.0.1:49153/secret",
       name,
       image: "mcr.microsoft.com/playwright:v1.63.0-noble",
       reused: false,
@@ -149,8 +150,54 @@ describe("ensurePlaywrightContainer", () => {
       "3000",
       "--host",
       "0.0.0.0",
+      "--unsafe",
+      "--path",
+      expect.stringMatching(/^\/[0-9a-f]{32}$/),
     ]);
     expect(log).toHaveBeenCalledWith(expect.stringMatching(/^Pulling/));
+  });
+
+  it("starts Playwright before 1.60 without --unsafe, which it does not know", async () => {
+    const { exec, calls } = fakeCli({
+      inspect: () => cliError("No such object"),
+      port: () => "127.0.0.1:49153\n",
+    });
+    const readEndpointPath = vi.fn(async () => "/secret");
+
+    const container = await ensurePlaywrightContainer({
+      ...base,
+      version: "1.59.1",
+      exec,
+      probe: async () => true,
+      readEndpointPath,
+    });
+
+    expect(calls.find((c) => c[1] === "run")).not.toContain("--unsafe");
+    expect(container.wsEndpoint).toBe("ws://127.0.0.1:49153/");
+    expect(readEndpointPath).not.toHaveBeenCalled();
+  });
+
+  it("keeps polling until the server tells its path", async () => {
+    const { exec } = fakeCli({
+      inspect: () => "true",
+      port: () => "127.0.0.1:49153\n",
+    });
+    const readEndpointPath = vi
+      .fn<() => Promise<string | null>>()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue("/theirs");
+
+    const container = await ensurePlaywrightContainer({
+      ...base,
+      exec,
+      probe: async () => true,
+      readEndpointPath,
+    });
+
+    expect(container).toMatchObject({
+      reused: true,
+      wsEndpoint: "ws://127.0.0.1:49153/theirs",
+    });
   });
 
   it("uses the configured CLI, image and run args", async () => {
@@ -171,13 +218,13 @@ describe("ensurePlaywrightContainer", () => {
     expect(calls.every(([file]) => file === "podman")).toBe(true);
     const run = calls.find((c) => c[1] === "run") ?? [];
     // Run args go right before the image.
-    expect(run.slice(-9, -7)).toEqual([
+    expect(run.slice(run.indexOf("node") - 2, run.indexOf("node"))).toEqual([
       "--userns=keep-id",
       "registry.corp/pw:1.63.0-fonts",
     ]);
     // Image already present: no pull.
     expect(calls.some((c) => c[1] === "pull")).toBe(false);
-    expect(container.wsEndpoint).toBe("ws://127.0.0.1:5000/");
+    expect(container.wsEndpoint).toBe("ws://127.0.0.1:5000/secret");
   });
 
   it("reuses a running container without pulling or starting", async () => {
@@ -574,7 +621,7 @@ describe("built images", () => {
       },
     });
 
-    expect(container.wsEndpoint).toBe("ws://127.0.0.1:41000/");
+    expect(container.wsEndpoint).toBe("ws://127.0.0.1:41000/secret");
   });
 
   describe("buildPlaywrightImage", () => {

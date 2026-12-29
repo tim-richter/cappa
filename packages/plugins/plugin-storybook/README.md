@@ -81,8 +81,7 @@ to baselines.
 | `includeStories` | Predicate `(story) => boolean`; only matching stories are captured |
 | `excludeStories` | Predicate `(story) => boolean`; applied after `includeStories` |
 | `defaultViewport` | Fallback viewport when a story does not define its own |
-| `waitForSelector` | Wait for a selector to appear before capturing |
-| `waitForTimeout` | Extra wait (ms) before capturing |
+| `wait` | Extra conditions before capturing: `{ waitForNetworkIdle, waitForSelector, waitForTimeout }` |
 
 ## Per-story options
 
@@ -104,8 +103,8 @@ export const Primary = {
 };
 ```
 
-Supported keys: `skip`, `delay`, `fullPage`, `mask`, `omitBackground`, `viewport`, `variants` and
-`diff`.
+Supported keys: `skip`, `delay`, `wait`, `fullPage`, `mask`, `omitBackground`, `viewport`, `variants`
+and `diff`. Elements with a `data-cappa-mask` attribute are masked without any configuration.
 
 To detect a Cappa run from inside the browser (to disable animations, seed mock data, …):
 

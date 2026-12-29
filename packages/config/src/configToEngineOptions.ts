@@ -42,5 +42,6 @@ export function configToEngineOptions(
     // Idempotent: `getConfig` already resolved it, but an embedder may hand
     // over a config that never went through `getConfig`.
     browser: resolveBrowserConfig(config.browser),
+    deterministic: config.deterministic,
   };
 }

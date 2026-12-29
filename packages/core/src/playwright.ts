@@ -17,10 +17,20 @@ export type PlaywrightProviderOptions = {
   /** Passed to `browserType.launch()`. `headless` is ignored — use `browser.headless`. */
   launchOptions?: Omit<LaunchOptions, "headless">;
   /**
+   * Launch Chromium with `RENDER_HARDENING_ARGS`, which make text and
+   * gradients render the same whatever the machine's font settings and CPU. A
+   * switch also set in `launchOptions.args` keeps your value. No effect on
+   * Firefox and WebKit, or with `cdpOptions`, where cappa does not launch the
+   * browser.
+   * @default true
+   */
+  hardenRendering?: boolean;
+  /**
    * Passed to `browserType.connect()`. Only used when `wsEndpoint` is set;
    * otherwise cappa launches locally. `launchOptions` and `headless` are
-   * forwarded via the `x-playwright-launch-options` header (honoured by
-   * `playwright run-server`).
+   * forwarded via the `x-playwright-launch-options` header. Since Playwright
+   * 1.60, `playwright run-server` only honours `launchOptions.args` from it
+   * when started with `--unsafe`.
    */
   connectOptions?: ConnectOptions & { wsEndpoint?: string };
   /** Connect to an existing Chromium over CDP instead of launching a browser. */
@@ -120,6 +130,48 @@ export type ResolvedContainerOptions = Required<
   /** `null` unless the image is built from a Dockerfile. */
   build: ResolvedContainerBuild | null;
 };
+
+/**
+ * Chromium switches that take the machine out of the render. Playwright
+ * already sets `--force-color-profile=srgb` and `--hide-scrollbars`; these are
+ * the ones it leaves to the host:
+ *
+ * - `--disable-lcd-text`: greyscale text edges instead of subpixel colour
+ *   fringes, which depend on the host's font settings.
+ * - `--font-render-hinting=none`: no snapping of glyphs to the pixel grid.
+ * - `--disable-skia-runtime-opts`: one rasteriser code path, not one picked by
+ *   CPU features.
+ */
+export const RENDER_HARDENING_ARGS: readonly string[] = [
+  "--disable-lcd-text",
+  "--font-render-hinting=none",
+  "--disable-skia-runtime-opts",
+];
+
+const switchName = (arg: string) => arg.split("=", 1)[0];
+
+/** What to launch the browser with: `launchOptions` plus the hardening args. */
+export function resolveLaunchOptions(
+  config: ResolvedBrowserConfig,
+): LaunchOptions {
+  const { launchOptions, hardenRendering = true } = config.provider.options;
+  const launch = { ...launchOptions, headless: config.headless };
+  if (!hardenRendering || config.instances[0].browser !== "chromium") {
+    return launch;
+  }
+
+  const own = launchOptions?.args ?? [];
+  const configured = new Set(own.map(switchName));
+  return {
+    ...launch,
+    args: [
+      ...RENDER_HARDENING_ARGS.filter(
+        (arg) => !configured.has(switchName(arg)),
+      ),
+      ...own,
+    ],
+  };
+}
 
 /** Build arg cappa sets to the installed `playwright-core` version. */
 export const PLAYWRIGHT_VERSION_BUILD_ARG = "PLAYWRIGHT_VERSION";
@@ -311,6 +363,14 @@ export function resolveBrowserConfig(
   }
 
   const options = provider.options ?? {};
+  if (
+    options.hardenRendering !== undefined &&
+    typeof options.hardenRendering !== "boolean"
+  ) {
+    throw new Error(
+      "Invalid browser config: hardenRendering must be a boolean.",
+    );
+  }
   const container = resolveContainerOptions(options.container, {});
 
   const [instance] = instances as [BrowserInstance];

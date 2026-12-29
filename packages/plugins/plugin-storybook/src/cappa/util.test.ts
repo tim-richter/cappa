@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { StorybookStory } from "./plugin";
-import { buildFilename } from "./util";
+import { buildFilename, waitForStoryConditions } from "./util";
 
 const makeStory = (
   overrides: Partial<StorybookStory> = {},
@@ -79,5 +79,39 @@ describe("buildFilename", () => {
       }),
     );
     expect(kebab).toBe(camel);
+  });
+});
+
+describe("waitForStoryConditions", () => {
+  const createPage = () => ({
+    waitForLoadState: vi.fn(async () => {}),
+    waitForSelector: vi.fn(async () => {}),
+  });
+
+  it("waits for nothing by default", async () => {
+    const page = createPage();
+    await waitForStoryConditions(page as never, {});
+    expect(page.waitForLoadState).not.toHaveBeenCalled();
+    expect(page.waitForSelector).not.toHaveBeenCalled();
+  });
+
+  it("captures anyway when the network never goes idle", async () => {
+    const page = createPage();
+    page.waitForLoadState.mockRejectedValue(new Error("Timeout"));
+    await waitForStoryConditions(page as never, {
+      waitForNetworkIdle: true,
+      waitForSelector: ".ready",
+    });
+    expect(page.waitForSelector).toHaveBeenCalledWith(".ready", {
+      timeout: 15_000,
+    });
+  });
+
+  it("fails when the selector never appears", async () => {
+    const page = createPage();
+    page.waitForSelector.mockRejectedValue(new Error("Timeout"));
+    await expect(
+      waitForStoryConditions(page as never, { waitForSelector: ".ready" }),
+    ).rejects.toThrow("Timeout");
   });
 });

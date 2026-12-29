@@ -42,6 +42,7 @@ test("return Config when config is set with defineConfig", async () => {
     },
     plugins: [],
     webServer: [],
+    deterministic: false,
     onFail: undefined,
     screenshot: {
       fullPage: true,
@@ -209,6 +210,7 @@ test("return Config when config is a function", async () => {
     },
     plugins: [],
     webServer: [],
+    deterministic: false,
     onFail: undefined,
     screenshot: {
       fullPage: true,
@@ -255,6 +257,7 @@ test("return Config when config is a promise", async () => {
     },
     plugins: [],
     webServer: [],
+    deterministic: false,
     onFail: undefined,
     screenshot: {
       fullPage: true,
@@ -313,6 +316,7 @@ test("passes environment variables to config functions", async () => {
     },
     plugins: [],
     webServer: [],
+    deterministic: false,
     onFail: undefined,
     screenshot: {
       fullPage: true,

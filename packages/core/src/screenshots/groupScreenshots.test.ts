@@ -231,3 +231,40 @@ it("reads each image's pixel ratio, omitting 1×", async () => {
     expectedPixelRatio: 3,
   });
 });
+
+it("reports environments only for a change rendered somewhere else", async () => {
+  const { default: sharp } = await import("sharp");
+  const { withEnvironment } = await import("../features/png/environment");
+  const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), "cappa-env-"));
+  const png = await sharp({
+    create: { width: 2, height: 2, channels: 4, background: "#000" },
+  })
+    .png()
+    .toBuffer();
+  const linux = withEnvironment(png, "linux chromium/159.0");
+  const mac = withEnvironment(png, "macos chromium/150.0");
+  const write = (file: string, buffer: Buffer) => {
+    fs.mkdirSync(path.dirname(path.join(outputDir, file)), { recursive: true });
+    fs.writeFileSync(path.join(outputDir, file), buffer);
+    return path.join(outputDir, file);
+  };
+  const names = ["elsewhere", "same", "unstamped", "passed"];
+  const baselines = [mac, linux, png, mac];
+
+  const result = await groupScreenshots(
+    names.map((name) => write(`actual/${name}.png`, linux)),
+    names.map((name, i) =>
+      write(`expected/${name}.png`, baselines[i] as Buffer),
+    ),
+    names.slice(0, 3).map((name) => write(`diff/${name}.png`, png)),
+    outputDir,
+  );
+
+  const reported = result.filter((s) => s.actualEnvironment);
+  expect(reported).toHaveLength(1);
+  expect(reported[0]).toMatchObject({
+    name: "elsewhere",
+    actualEnvironment: "linux chromium/159.0",
+    expectedEnvironment: "macos chromium/150.0",
+  });
+});

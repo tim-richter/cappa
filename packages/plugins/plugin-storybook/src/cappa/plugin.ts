@@ -11,10 +11,16 @@ import type {
   DiffOptionsStorybook,
   ScreenshotOptionsStorybook,
   StorybookRenderOptions,
+  StoryWaitOptions,
 } from "../types";
 import { waitForStoryParameters } from "./story-parameters";
 import { buildStorybookIframeUrl } from "./storybook-url";
-import { buildFilename, freezeUI, waitForVisualIdle } from "./util";
+import {
+  buildFilename,
+  freezeUI,
+  waitForStoryConditions,
+  waitForVisualIdle,
+} from "./util";
 import { DEFAULT_STORY_WATCH_PATHS, resolveStoryTasks } from "./watch";
 
 /**
@@ -115,8 +121,19 @@ export interface StorybookPluginOptions {
    * (s) => s.title === 'Input'.
    */
   excludeStories?: (story: StoryFilterContext) => boolean;
+  /**
+   * Viewport for stories that set none. Overrides `screenshot.viewport` in the
+   * cappa config for this plugin.
+   */
   defaultViewport?: { width: number; height: number };
+  /**
+   * Extra conditions every story waits for before it is captured. A story or
+   * variant can override them with its own `wait` parameter.
+   */
+  wait?: StoryWaitOptions;
+  /** @deprecated Use `wait.waitForSelector`. */
   waitForSelector?: string;
+  /** @deprecated Use `wait.waitForTimeout`. */
   waitForTimeout?: number;
   storybook?: StorybookRenderOptions;
   /**
@@ -137,6 +154,16 @@ export interface StorybookPluginOptions {
    * project's `stories` globs point somewhere those do not reach.
    */
   watchPaths?: string[];
+}
+
+/** The plugin-level `wait`, over the flat options it replaces. */
+function pluginWait(options?: StorybookPluginOptions): StoryWaitOptions {
+  const { wait, waitForSelector, waitForTimeout } = options ?? {};
+  return {
+    ...(waitForSelector !== undefined ? { waitForSelector } : {}),
+    ...(waitForTimeout !== undefined ? { waitForTimeout } : {}),
+    ...wait,
+  };
 }
 
 /** Whether an options object was given and actually carries something. */
@@ -360,7 +387,9 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
         }
 
         const resolvedViewport =
-          storyParameters?.viewport ?? screenshotTool.viewport;
+          storyParameters?.viewport ??
+          options?.defaultViewport ??
+          screenshotTool.viewport;
 
         await page.setViewportSize(resolvedViewport);
 
@@ -403,14 +432,26 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
           });
         }
 
-        await freezeUI(page);
-        await waitForVisualIdle(page);
+        const storyWait: StoryWaitOptions = {
+          ...pluginWait(options),
+          ...storyParameters?.wait,
+        };
+        // Every navigation renders the story — and runs its play function —
+        // again, so variants wait for exactly what the base shot waits for.
+        const settle = async (page: Page, wait: StoryWaitOptions) => {
+          await waitForStoryConditions(page, wait);
+          await waitForVisualIdle(page);
+          await waitForPlayFunctionCompletion(
+            page,
+            `${story.title} - ${story.name}`,
+          );
+          if (wait.waitForTimeout) {
+            await page.waitForTimeout(wait.waitForTimeout);
+          }
+        };
 
-        // Wait for play function to complete if it exists
-        await waitForPlayFunctionCompletion(
-          page,
-          `${story.title} - ${story.name}`,
-        );
+        await freezeUI(page);
+        await settle(page, storyWait);
 
         const toLocatorMask = (mask?: string[]) =>
           mask?.map((selector) => page.locator(selector));
@@ -425,6 +466,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
             saveDiffImage: boolean;
             diffImageFilename?: string;
             diff?: DiffOptionsStorybook;
+            waitForStability: (page: Page) => Promise<void>;
           },
         ][] = [];
 
@@ -475,6 +517,8 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
               saveDiffImage: true,
               diffImageFilename: variantFilename,
               diff: variant.options?.diff,
+              waitForStability: (page) =>
+                settle(page, { ...storyWait, ...variant.options?.wait }),
             },
           ]);
         }
@@ -486,7 +530,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
           delay: storyParameters?.delay,
           omitBackground: storyParameters?.omitBackground,
           skip: storyParameters?.skip,
-          viewport: storyParameters?.viewport ?? screenshotTool.viewport,
+          viewport: resolvedViewport,
           mask: toLocatorMask(storyParameters?.mask),
         };
 
@@ -506,7 +550,6 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
             ? Object.fromEntries(variantExtrasEntries)
             : undefined,
           skipBaseNavigation: true,
-          waitForStability: waitForVisualIdle,
           captureStart,
         };
 

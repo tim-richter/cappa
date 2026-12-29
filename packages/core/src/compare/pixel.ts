@@ -10,6 +10,7 @@ import {
 import { type InterpretResult, interpret } from "@blazediff/interpret-native";
 import { getLogger } from "@cappa/logger";
 import { type CommonCanvas, padToCommonCanvas } from "../features/png/canvas";
+import { withoutEnvironment } from "../features/png/environment";
 import { PNG } from "../features/png/png";
 import {
   injectTextMetadata,
@@ -164,7 +165,10 @@ export async function compareImages(
     readImage(image2),
   ]);
 
-  if ((options.fastBufferCheck ?? true) && expected.equals(actual)) {
+  if (
+    (options.fastBufferCheck ?? true) &&
+    withoutEnvironment(expected).equals(withoutEnvironment(actual))
+  ) {
     assertPngSignature(expected);
     const { width, height } = await readIhdrDimensions(expected);
     return matchResult(width * height);

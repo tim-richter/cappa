@@ -3,6 +3,7 @@ import type { Locator } from "playwright-core";
 import type { VerdictAction, VerdictLabel } from "./agent/verdict";
 import type { LogConsoleEvents } from "./consoleEvents";
 import type { CropSetting } from "./crop";
+import type { DeterministicSetting } from "./deterministic";
 import type { BrowserConfig } from "./playwright";
 import type { Plugin, PluginDef } from "./plugin";
 
@@ -48,8 +49,9 @@ export interface DiffConfig {
    * Use fast buffer comparison for identical images
    * Default = true
    *
-   * Screenshots whose files are byte-for-byte the same pass without being decoded
-   * and compared pixel by pixel. Pixel diff only.
+   * Screenshots whose files are byte-for-byte the same — cappa's note of where
+   * they were rendered aside — pass without being decoded and compared pixel by
+   * pixel. Pixel diff only.
    */
   fastBufferCheck?: boolean;
   /**
@@ -277,6 +279,20 @@ export type UserConfig = {
     scale?: ScreenshotScale;
   };
   /**
+   * Give every page the same clock and the same random numbers on every run,
+   * so "3 minutes ago" and shuffled placeholders stop failing the diff.
+   *
+   * `Date` stands still at `time` (in UTC unless `contextOptions.timezoneId`
+   * says otherwise) while timers and `performance.now()` keep running;
+   * `Math.random()` and `crypto.randomUUID()` are seeded. Off by default: a
+   * page that waits for `Date.now()` to advance would wait forever.
+   *
+   * @default false
+   * @example
+   * deterministic: { time: "2024-01-15T12:00:00Z", seed: 1 }
+   */
+  deterministic?: DeterministicSetting;
+  /**
    * The browser screenshots are taken in. Shaped like Vitest browser mode's
    * `browser` block.
    *
@@ -461,6 +477,14 @@ export type Screenshot = {
    */
   actualPixelRatio?: number;
   expectedPixelRatio?: number;
+  /**
+   * OS and browser build the actual / expected PNG was rendered with, e.g.
+   * `linux chromium/159.0.8154.112`. Only set, together, on a changed
+   * screenshot whose baseline was rendered somewhere else — which may be the
+   * whole difference. See `describeEnvironmentMismatch`.
+   */
+  actualEnvironment?: string;
+  expectedEnvironment?: string;
 } & (NewScreenshot | DeletedScreenshot | ChangedScreenshot | PassedScreenshot);
 
 export type FailedScreenshot = Screenshot & {

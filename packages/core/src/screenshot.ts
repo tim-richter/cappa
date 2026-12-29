@@ -29,6 +29,20 @@ import {
 } from "./container";
 import { type CropSetting, measureContentClip, resolveCrop } from "./crop";
 import {
+  applyDeterministic,
+  type DeterministicSetting,
+  type ResolvedDeterministic,
+  resolveDeterministic,
+} from "./deterministic";
+import {
+  describeEnvironmentMismatch,
+  formatEnvironment,
+  osFromPlatform,
+  osFromUserAgent,
+  readEnvironment,
+  withEnvironment,
+} from "./features/png/environment";
+import {
   describePixelRatioMismatch,
   type PixelRatioPair,
   readPixelRatio,
@@ -42,6 +56,7 @@ import {
   type ResolvedBrowserConfig,
   resolveBrowserConfig,
   resolveContainerOptions,
+  resolveLaunchOptions,
 } from "./playwright";
 import type { RunLogLevel } from "./runner/types";
 import type {
@@ -62,6 +77,13 @@ import type {
  * default `scale: "css"` it only changes how the page renders, not the PNG.
  */
 const DEFAULT_DEVICE_SCALE_FACTOR = 2;
+
+/**
+ * Elements masked in every screenshot, whatever its `mask` says. React renders
+ * `data-cappa-mask={false}` as `"false"`, so that turns it off.
+ */
+const MASK_ATTRIBUTE_SELECTOR =
+  '[data-cappa-mask]:not([data-cappa-mask="false"])';
 
 const defaultPixelDiffConfig: DiffOptionsPixel = {
   type: "pixel",
@@ -107,6 +129,8 @@ export interface ScreenshotCaptureExtras {
       saveDiffImage?: boolean;
       diffImageFilename?: string;
       diff?: DiffOptions;
+      /** Used for this variant instead of the shared `waitForStability`. */
+      waitForStability?: (page: Page) => Promise<void>;
     }
   >;
   /**
@@ -273,6 +297,13 @@ class ScreenshotTool {
   connectionTimeout: number;
   /** The container `init()` started or reused, when `container` is on. */
   container: PlaywrightContainer | null = null;
+  /** Fixed clock and seeded randomness, or `null` when off. */
+  deterministic: ResolvedDeterministic | null;
+  /**
+   * OS and browser build screenshots are rendered with, stamped into each PNG.
+   * `null` until `init()`, and when the browser does not say.
+   */
+  environment: string | null = null;
   private defaultUserAgent = "";
   /** The real logger, kept so `setLogSink(null)` restores the same instance. */
   private readonly baseLogger: ScreenshotLogger;
@@ -297,6 +328,8 @@ class ScreenshotTool {
     concurrency?: number;
     logConsoleEvents?: LogConsoleEvents;
     connectionTimeout?: number;
+    /** See `UserConfig.deterministic`. */
+    deterministic?: DeterministicSetting;
   }) {
     this.browserConfig = resolveBrowserConfig(
       options.browser ?? {
@@ -315,6 +348,7 @@ class ScreenshotTool {
     this.concurrency = Math.max(1, options.concurrency || 1);
     this.logConsoleEvents = options.logConsoleEvents ?? true;
     this.connectionTimeout = options.connectionTimeout ?? 20000;
+    this.deterministic = resolveDeterministic(options.deterministic);
 
     this.baseLogger = getLogger();
     this.logger = this.baseLogger;
@@ -391,9 +425,9 @@ class ScreenshotTool {
       throw new Error(`Unsupported browser type: ${this.browserType}`);
     }
 
-    const { launchOptions, connectOptions, cdpOptions, contextOptions } =
+    const { connectOptions, cdpOptions, contextOptions } =
       this.browserConfig.provider.options;
-    const launch = { ...launchOptions, headless: this.headless };
+    const launch = resolveLaunchOptions(this.browserConfig);
 
     const container = resolveContainerOptions(
       this.browserConfig.provider.options.container,
@@ -467,6 +501,9 @@ class ScreenshotTool {
           this.container ?? undefined,
         );
       }
+      if (!options.headers?.["x-playwright-launch-options"]) {
+        await this.warnAboutDroppedArgs(browser, launch.args ?? []);
+      }
     } else {
       browser = await browserType.launch(launch);
     }
@@ -498,10 +535,45 @@ class ScreenshotTool {
         }
       }
 
+      const os = this.container
+        ? "linux"
+        : connect || cdpOptions
+          ? osFromUserAgent(this.defaultUserAgent)
+          : osFromPlatform(process.platform);
+      this.environment = os
+        ? formatEnvironment(os, this.browserType, browser.version())
+        : null;
+
       await this.createContexts();
     } catch (error) {
       await this.close();
       throw error;
+    }
+  }
+
+  /**
+   * Playwright servers since 1.60 ignore a client's launch arguments without
+   * saying so, unless started with `--unsafe`. Ask the browser what it was
+   * really started with, so the difference is not left to the pixels.
+   */
+  private async warnAboutDroppedArgs(browser: Browser, args: string[]) {
+    if (this.browserType !== "chromium" || args.length === 0) return;
+    try {
+      const session = await browser.newBrowserCDPSession();
+      const { commandLine } = await session.send("SystemInfo.getInfo");
+      await session.detach();
+      // By switch name: Chromium quotes values its own way.
+      const dropped = args.filter(
+        (arg) => !commandLine.includes(arg.split("=", 1)[0] ?? arg),
+      );
+      if (!commandLine || dropped.length === 0) return;
+      this.logger.warn(
+        `The Playwright server ignored these browser launch arguments: ${dropped.join(" ")}. ` +
+          "Start it with `run-server --unsafe`, on an address only trusted clients reach, so it honours them. " +
+          `See ${REMOTE_BROWSER_DOCS}`,
+      );
+    } catch (error) {
+      this.logger.debug("Could not read the browser's command line:", error);
     }
   }
 
@@ -529,12 +601,17 @@ class ScreenshotTool {
         const context = await browser.newContext({
           reducedMotion: "reduce",
           deviceScaleFactor: DEFAULT_DEVICE_SCALE_FACTOR,
+          // A fixed instant still reads differently in every time zone.
+          ...(this.deterministic ? { timezoneId: "UTC" } : {}),
           ...extraContextOptions,
           userAgent: `${contextOptions?.userAgent ?? this.defaultUserAgent} CappaStorybook`,
           viewport: this.viewport,
         });
         if (actionTimeout) {
           context.setDefaultTimeout(actionTimeout);
+        }
+        if (this.deterministic) {
+          await applyDeterministic(context, this.deterministic);
         }
         const page = await context.newPage();
         return { context, page };
@@ -717,17 +794,20 @@ class ScreenshotTool {
         clip,
         type: "png" as const,
         timeout: 60000,
-        mask: options.mask,
+        mask: [...(options.mask ?? []), page.locator(MASK_ATTRIBUTE_SELECTOR)],
         omitBackground: options.omitBackground,
         scale: options.scale ?? this.scale,
         animations: "disabled",
         caret: "hide",
       } satisfies PageScreenshotOptions;
 
-      const buffer = withPixelRatio(
+      let buffer = withPixelRatio(
         await page.screenshot(screenshotOptions),
         this.pixelRatioFor(options),
       );
+      if (this.environment) {
+        buffer = withEnvironment(buffer, this.environment);
+      }
       if (filepath) {
         await fsp.writeFile(filepath, buffer);
       }
@@ -1000,6 +1080,11 @@ class ScreenshotTool {
             this.logger.error(
               `Failed to match screenshot after ${this.retries} retries`,
             );
+            const elsewhere = describeEnvironmentMismatch(
+              await readEnvironment(referenceImage),
+              this.environment ?? undefined,
+            );
+            if (elsewhere) this.logger.warn(elsewhere);
           }
           return {
             screenshotPath: screenshotBuffer,
@@ -1296,27 +1381,27 @@ class ScreenshotTool {
     const baseDiffFilename = extras.diffImageFilename ?? baseFilename;
     const baseDiffOverride = extras.diff;
 
-    // Capture base screenshot
-    let baseStart: number;
-    if (!extras.skipBaseNavigation) {
-      baseStart = performance.now();
-      getLogger().debug(`Going to base URL: ${baseUrl}`);
-      await page.goto(baseUrl, { timeout: this.connectionTimeout });
-      await this.applyScreenshotOptimizations(page);
-      await extras.waitForStability?.(page);
-    } else {
-      baseStart = performance.now();
-    }
-
-    const baseCaptureResult = await this.captureSingleScreenshot(
+    // Every page loads and settles at the viewport it is captured at: resized
+    // only for the shot, a component that reads the width on mount would show
+    // the wrong layout, and whatever the resize triggers would go unwaited.
+    const baseCaptureResult = await this.withViewport(
       page,
-      baseFilename,
-      baseOptions,
-      {
-        saveDiffImage: baseSaveDiff,
-        diffImageFilename: baseDiffFilename,
-        diff: baseDiffOverride,
-        captureStart: extras.captureStart ?? baseStart,
+      baseOptions.viewport,
+      async () => {
+        const baseStart = performance.now();
+        if (!extras.skipBaseNavigation) {
+          getLogger().debug(`Going to base URL: ${baseUrl}`);
+          await page.goto(baseUrl, { timeout: this.connectionTimeout });
+          await this.applyScreenshotOptimizations(page);
+          await extras.waitForStability?.(page);
+        }
+
+        return this.captureSingleScreenshot(page, baseFilename, baseOptions, {
+          saveDiffImage: baseSaveDiff,
+          diffImageFilename: baseDiffFilename,
+          diff: baseDiffOverride,
+          captureStart: extras.captureStart ?? baseStart,
+        });
       },
     );
 
@@ -1345,28 +1430,36 @@ class ScreenshotTool {
         continue;
       }
 
-      // Navigate to variant URL and apply optimizations
-      const variantStart = performance.now();
-      getLogger().debug(`Going to variant URL: ${variant.url}`);
-      await page.goto(variant.url, { timeout: this.connectionTimeout });
-      await this.applyScreenshotOptimizations(page);
-      await extras.waitForStability?.(page);
-
       const variantExtra = extras.variants?.[variant.id];
+      const waitForStability =
+        variantExtra?.waitForStability ?? extras.waitForStability;
       const variantSaveDiff = variantExtra?.saveDiffImage ?? baseSaveDiff;
       const variantDiffFilename =
         variantExtra?.diffImageFilename ?? variantFilename;
       const variantDiffOverride = variantExtra?.diff ?? baseDiffOverride;
 
-      const variantCaptureResult = await this.captureSingleScreenshot(
+      const variantCaptureResult = await this.withViewport(
         page,
-        variantFilename,
-        variantOptions,
-        {
-          saveDiffImage: variantSaveDiff,
-          diffImageFilename: variantDiffFilename,
-          diff: variantDiffOverride,
-          captureStart: variantStart,
+        variantOptions.viewport,
+        async () => {
+          // Navigate to variant URL and apply optimizations
+          const variantStart = performance.now();
+          getLogger().debug(`Going to variant URL: ${variant.url}`);
+          await page.goto(variant.url, { timeout: this.connectionTimeout });
+          await this.applyScreenshotOptimizations(page);
+          await waitForStability?.(page);
+
+          return this.captureSingleScreenshot(
+            page,
+            variantFilename,
+            variantOptions,
+            {
+              saveDiffImage: variantSaveDiff,
+              diffImageFilename: variantDiffFilename,
+              diff: variantDiffOverride,
+              captureStart: variantStart,
+            },
+          );
         },
       );
 

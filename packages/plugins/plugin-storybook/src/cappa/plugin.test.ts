@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ScreenshotOptionsStorybook } from "../types";
 import { cappaPluginStorybook, type StorybookStory } from "./plugin";
 import { buildStorybookIframeUrl } from "./storybook-url";
+import { waitForStoryConditions, waitForVisualIdle } from "./util";
 
 // Mock the logger — one instance, so tests can assert on what was logged
 const logger = vi.hoisted(() => ({
@@ -17,6 +19,7 @@ vi.mock("./util", () => ({
   buildFilename: vi.fn(() => "button--primary.png"),
   freezeUI: vi.fn(async () => {}),
   waitForVisualIdle: vi.fn(async () => {}),
+  waitForStoryConditions: vi.fn(async () => {}),
 }));
 
 vi.mock("./storybook-url", () => ({
@@ -514,6 +517,109 @@ describe("console logging configuration", () => {
       expect.objectContaining({ filename: "../../../evil.png" }),
     );
     expect(variantsWithUrls[0].filename).toBe("button--primary.png-mobile.png");
+  });
+
+  const executeWith = async (
+    options: Partial<Parameters<typeof cappaPluginStorybook>[0]>,
+    parameters: ScreenshotOptionsStorybook,
+    page = createPage(),
+  ) => {
+    const plugin = cappaPluginStorybook({
+      storybookUrl: "http://localhost:6006",
+      ...options,
+    });
+    const screenshotTool = createScreenshotTool();
+    const context = (await plugin.initPage?.(
+      page as any,
+      screenshotTool as any,
+    )) ?? { latchMap: new Map() };
+    page.goto = vi.fn(async () => {
+      const exposed = (page.exposeFunction as any).mock.calls.find(
+        ([name]: [string]) => name === "__cappa_parameters",
+      );
+      await exposed?.[1](story.id, parameters);
+    });
+    await plugin.execute(
+      createTask(),
+      page as any,
+      screenshotTool as any,
+      context,
+    );
+    const call = (screenshotTool.captureWithVariants as any).mock.calls[0];
+    const extras = call[5] as {
+      variants: Record<
+        string,
+        { waitForStability: (page: unknown) => Promise<void> }
+      >;
+    };
+    return { page, extras, baseOptions: call[3] };
+  };
+
+  it("uses a story's viewport, then defaultViewport, then the config's", async () => {
+    const story = { width: 300, height: 200 };
+    const plugin = { width: 800, height: 600 };
+    const cases = [
+      [{ defaultViewport: plugin }, { viewport: story }, story],
+      [{ defaultViewport: plugin }, {}, plugin],
+      [{}, {}, { width: 1024, height: 768 }],
+    ] as const;
+
+    for (const [options, parameters, expected] of cases) {
+      const { page, baseOptions } = await executeWith(options, parameters);
+      expect(page.setViewportSize).toHaveBeenCalledWith(expected);
+      expect(baseOptions.viewport).toEqual(expected);
+    }
+  });
+
+  it("waits for the play function of a variant, not only the base shot", async () => {
+    const page = createPage();
+    page.evaluate = vi.fn(async (fn: any) =>
+      fn.toString().includes("__cappa_has_play_function === true")
+        ? true
+        : undefined,
+    ) as never;
+
+    const { extras } = await executeWith(
+      {},
+      { variants: [{ id: "mobile" }] },
+      page,
+    );
+    const playWaits = () =>
+      (page.waitForFunction as any).mock.calls.filter(([fn]: [unknown]) =>
+        String(fn).includes("playAfterEach"),
+      ).length;
+    expect(playWaits()).toBe(1);
+
+    vi.mocked(waitForVisualIdle).mockClear();
+    await extras.variants.mobile?.waitForStability(page);
+
+    expect(waitForVisualIdle).toHaveBeenCalledOnce();
+    expect(playWaits()).toBe(2);
+  });
+
+  it("layers wait options: plugin, then story, then variant", async () => {
+    const { page, extras } = await executeWith(
+      { waitForTimeout: 5, wait: { waitForNetworkIdle: true } },
+      {
+        wait: { waitForSelector: "[data-loaded]" },
+        variants: [
+          { id: "mobile", options: { wait: { waitForNetworkIdle: false } } },
+        ],
+      },
+    );
+    expect(waitForStoryConditions).toHaveBeenLastCalledWith(page, {
+      waitForTimeout: 5,
+      waitForNetworkIdle: true,
+      waitForSelector: "[data-loaded]",
+    });
+    expect(page.waitForTimeout).toHaveBeenCalledWith(5);
+
+    await extras.variants.mobile?.waitForStability(page);
+    expect(waitForStoryConditions).toHaveBeenLastCalledWith(page, {
+      waitForTimeout: 5,
+      waitForNetworkIdle: false,
+      waitForSelector: "[data-loaded]",
+    });
   });
 
   it("captures a story the addon never reports for, warning once per run", async () => {

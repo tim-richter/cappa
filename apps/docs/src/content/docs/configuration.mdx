@@ -198,6 +198,22 @@ Cappa uses it in three places:
 `Screenshot.actualPixelRatio` / `expectedPixelRatio` carry the ratios to `onFail`, the
 `--json` summary and the server API; absent means 1.
 
+#### Where it was rendered
+
+Every screenshot also names the operating system and browser build it was rendered with, in a `tEXt`
+chunk keyed `cappa:environment` (`linux chromium/159.0.8154.112`). It never decides a comparison —
+`diff.fastBufferCheck` ignores it, and `cappa approve` does not touch a baseline that already
+matches. It explains one: when a screenshot fails against a baseline rendered somewhere else,
+`cappa capture`, `cappa status` and the review UI say so:
+
+```
+Baseline was rendered on macOS, Chromium 150.0.7871.46, this screenshot on Linux, Chromium 159.0.8154.112. …
+```
+
+Baselines from before this existed carry no stamp, and get one the next time they are approved. CPU
+architecture and Linux distribution are not part of it. `Screenshot.actualEnvironment` /
+`expectedEnvironment` are set, together, only on a changed screenshot whose two differ.
+
 ## diff
 
 Diff configuration sets global comparison settings for screenshots.
@@ -244,7 +260,8 @@ fonts and other UI elements.
 - **default**: `true`
 
 Whether to use a fast buffer comparison for identical images. A screenshot that is byte-for-byte the
-same as its baseline passes right away, without the slower image comparison. The result is the same
+same as its baseline (cappa's note of [where it was rendered](#where-it-was-rendered) aside) passes
+right away, without the slower image comparison. The result is the same
 either way; only the time it takes changes.
 
 ### diff.maxDiffPixels
@@ -567,6 +584,31 @@ onFail: async (screenshots) => {
 }
 ```
 
+## deterministic
+
+- **type**: `boolean | { time?: string | number | Date, seed?: number }`
+- **default**: `false`
+
+Give every page the same clock and the same random numbers on every run, so "3 minutes ago" and
+shuffled placeholders stop failing the diff without a mask.
+
+```ts
+export default defineConfig({
+  deterministic: { time: '2024-01-15T12:00:00Z', seed: 1 }, // or `true` for exactly these
+});
+```
+
+| | |
+| --- | --- |
+| `Date.now()`, `new Date()` | Stand still at `time`. |
+| `Math.random()`, `crypto.randomUUID()` | Seeded with `seed`, starting over on every page load. |
+| Time zone | UTC, unless `contextOptions.timezoneId` is set. |
+| Timers, `performance.now()`, `crypto.getRandomValues()` | Untouched. |
+
+Turning it on changes every screenshot that shows a date or random content once. It is off by
+default because a page that loops until `Date.now()` has moved on would wait forever. Dates also
+depend on the language: set `contextOptions.locale` if your machines differ.
+
 ## browser
 
 The browser screenshots are taken in. The block is shaped like
@@ -581,7 +623,7 @@ import { playwright } from '@cappa/core/playwright';
 export default defineConfig({
   browser: {
     provider: playwright({
-      launchOptions: { args: ['--font-render-hinting=none'] },
+      launchOptions: { args: ['--lang=en-US'] },
       connectOptions: {
         wsEndpoint: process.env.CAPPA_BROWSER_WS, // unset → local launch
         exposeNetwork: '<loopback>',
@@ -595,7 +637,7 @@ export default defineConfig({
 });
 ```
 
-Leaving `browser` out behaves exactly as before: a local headless Chromium. `playwright` is also
+Leaving `browser` out launches a local headless Chromium. `playwright` is also
 exported from `@cappa/core` itself.
 
 ### browser.headless
@@ -626,12 +668,32 @@ The options of `playwright({ … })`:
 Passed to [`browserType.launch()`](https://playwright.dev/docs/api/class-browsertype#browser-type-launch).
 `headless` is ignored here — use `browser.headless`.
 
+#### hardenRendering
+
+- **type**: `boolean`
+- **default**: `true`
+
+Launch Chromium with switches that keep the machine's font settings and CPU out of the pixels:
+
+| Switch | What it removes |
+| --- | --- |
+| `--disable-lcd-text` | Coloured fringes on text, which depend on the host's font settings. |
+| `--font-render-hinting=none` | Glyphs snapped to the pixel grid. |
+| `--disable-skia-runtime-opts` | Rasteriser code paths picked by CPU features. |
+
+Playwright itself already sets `--force-color-profile=srgb` and, headless, `--hide-scrollbars`. A
+switch you set in `launchOptions.args` keeps your value; `false` turns all three off. Firefox and
+WebKit are launched without them, and with `cdpOptions` the browser is not cappa's to launch.
+
 #### connectOptions
 
 Passed to [`browserType.connect()`](https://playwright.dev/docs/api/class-browsertype#browser-type-connect).
 Only used when `wsEndpoint` is set; otherwise cappa launches a local browser. `launchOptions` and
-`headless` are forwarded to the server in the `x-playwright-launch-options` header, which
-`playwright run-server` honours.
+`headless` are forwarded to the server in the `x-playwright-launch-options` header.
+
+Since Playwright 1.60, `playwright run-server` ignores launch arguments — yours and those of
+[`hardenRendering`](#hardenrendering) — unless it was started with `--unsafe`. It does not report
+that, so cappa asks the browser what it was started with and warns about any that went missing.
 
 #### container
 
@@ -686,10 +748,19 @@ Start the server. The image tag must match the `playwright-core` version cappa u
 right image.
 
 ```bash
-docker run --rm --init -it -p 3000:3000 --workdir /home/pwuser --user pwuser \
+docker run --rm --init -it -p 127.0.0.1:3000:3000 --workdir /home/pwuser --user pwuser \
   mcr.microsoft.com/playwright:v1.63.0-noble \
-  /bin/sh -c "npx -y playwright@1.63.0 run-server --port 3000 --host 0.0.0.0"
+  /bin/sh -c "npx -y playwright@1.63.0 run-server --port 3000 --host 0.0.0.0 --unsafe --path /$(openssl rand -hex 16)"
 ```
+
+It prints the URL to connect to, path included.
+
+:::caution
+`--unsafe` lets the server honour [launch arguments](#connectoptions), and also lets every client
+run any program in the container. The server does not check where a connection comes from, so without
+a secret `--path` that includes any web page open in your browser. Keep the port on `127.0.0.1` or a
+network you trust. Playwright before 1.60 has no `--unsafe` and does not need it.
+:::
 
 Point cappa at it:
 
@@ -705,7 +776,7 @@ browser: {
 ```
 
 ```bash
-CAPPA_BROWSER_WS=ws://localhost:3000/ cappa capture
+CAPPA_BROWSER_WS=ws://localhost:3000/<path> cappa capture
 ```
 
 With `CAPPA_BROWSER_WS` unset, the same config launches a local browser — so CI can keep
@@ -773,6 +844,9 @@ cappa capture   # first run pulls the image (~1.5 GB); later runs reuse the runn
 - **Localhost works.** `exposeNetwork` defaults to `'<loopback>'` here, because the container is
   cappa's own and listens on `127.0.0.1` only — Storybook on `localhost:6006` is reachable without
   extra config. Set `connectOptions.exposeNetwork` to change it.
+- **Launch arguments arrive.** The server runs with `--unsafe` (Playwright 1.60+), so
+  `launchOptions.args` and [`hardenRendering`](#hardenrendering) apply. A random path in its URL
+  keeps other pages and programs from using it.
 - **`wsEndpoint` wins.** With `connectOptions.wsEndpoint` set (e.g. from `CAPPA_BROWSER_WS`),
   no container is started.
 - **Podman and friends.** Set `cli: 'podman'` in the config, or `CAPPA_CONTAINER_CLI=podman` to

@@ -15,10 +15,12 @@ iframes, ads) stops failing the diff. Re-approving such a change only postpones 
 - **Pages** (`@cappa/plugin-pages`) — per page or for all pages via `defaults`:
   ```ts
   cappaPluginPages({
-    pages: [{ url: '/', name: 'home', mask: ['.cookie-banner'] }],
+    pages: [{ url: '/', name: 'home', options: { mask: ['.cookie-banner'] } }],
     defaults: { mask: ['.live-clock'] },
   });
   ```
+- **In the markup** — when you can edit the component, a `data-cappa-mask` attribute masks the
+  element in every screenshot it appears in: `<time data-cappa-mask="live">`.
 
 ## Picking selectors
 - Prefer stable hooks: `data-testid`, ids, ARIA roles/labels, component class names. Avoid
@@ -26,7 +28,9 @@ iframes, ads) stops failing the diff. Re-approving such a change only postpones 
 - Mask the smallest element that contains the unstable content, not its whole section — a
   mask also hides any regression inside it.
 - Better than masking, when you can edit the source: make the content deterministic in the story
-  (fixed date, seeded data, `args`) or for the capture.
+  (fixed date, seeded data, `args`) or for the capture. If many screenshots show dates or random
+  data, `deterministic: true` in `cappa.config.ts` fixes `Date`, `Math.random()` and
+  `crypto.randomUUID()` everywhere.
 
 ## Shared noise across many screenshots
 When many pending judgments share a headline (see `JUDGING.md`), the cause is usually one shared

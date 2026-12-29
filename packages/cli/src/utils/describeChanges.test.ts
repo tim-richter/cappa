@@ -144,6 +144,21 @@ describe("describeChanges", () => {
     expect(lines[1]).toContain("Baseline was captured at 1×");
   });
 
+  it("says when the baseline was rendered somewhere else", () => {
+    const lines = describeChanges([
+      {
+        name: "r",
+        category: "changed",
+        actualEnvironment: "linux chromium/159.0",
+        expectedEnvironment: "macos chromium/150.0",
+      },
+    ]);
+
+    expect(lines[1]).toContain(
+      "Baseline was rendered on macOS, Chromium 150.0, this screenshot on Linux, Chromium 159.0",
+    );
+  });
+
   it("says nothing about ratios when they agree", () => {
     const screenshots: Screenshot[] = [
       {

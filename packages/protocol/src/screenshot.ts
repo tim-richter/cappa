@@ -84,6 +84,13 @@ const screenshotBase = {
   actualPixelRatio: z.number().positive().optional(),
   expectedPixelRatio: z.number().positive().optional(),
   /**
+   * OS and browser build each PNG was rendered with, e.g.
+   * `linux chromium/159.0.8154.112`. Sent together, and only when a changed
+   * screenshot's baseline was rendered somewhere else.
+   */
+  actualEnvironment: z.string().optional(),
+  expectedEnvironment: z.string().optional(),
+  /**
    * Neighbours in the full, unfiltered list, so the UI can walk every
    * screenshot with the arrow keys regardless of the current filter.
    *

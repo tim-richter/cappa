@@ -5,4 +5,7 @@ export type {
   StoryFilterContext,
 } from "./cappa/plugin";
 export { cappaPluginStorybook } from "./cappa/plugin";
-export type { ScreenshotOptionsStorybook as CappaStorybookOptions } from "./types";
+export type {
+  ScreenshotOptionsStorybook as CappaStorybookOptions,
+  StoryWaitOptions,
+} from "./types";

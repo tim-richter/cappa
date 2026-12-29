@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { initLogger } from "@cappa/logger";
 import { chromium, firefox } from "playwright-core";
+import sharp from "sharp";
 import {
   afterEach,
   beforeAll,
@@ -14,7 +15,8 @@ import {
 } from "vitest";
 import * as pixelCompare from "./compare/pixel";
 import { ensurePlaywrightContainer } from "./container";
-import { playwright } from "./playwright";
+import { readEnvironment, withEnvironment } from "./features/png/environment";
+import { playwright, RENDER_HARDENING_ARGS } from "./playwright";
 import ScreenshotTool, { describeConnectError } from "./screenshot";
 
 vi.mock("./compare/pixel", () => ({
@@ -118,6 +120,7 @@ describe("ScreenshotTool delay", () => {
       viewportSize: vi.fn(() => ({ width: 1024, height: 768 })),
       setViewportSize: vi.fn(async () => {}),
       url: vi.fn(() => "http://localhost:6006/iframe.html?id=button--primary"),
+      locator: vi.fn((selector: string) => ({ selector })),
     };
   };
 
@@ -199,6 +202,7 @@ describe("ScreenshotTool capture duration logging", () => {
     viewportSize: vi.fn(() => ({ width: 1024, height: 768 })),
     setViewportSize: vi.fn(async () => {}),
     url: vi.fn(() => "http://localhost:6006/iframe.html?id=button--primary"),
+    locator: vi.fn((selector: string) => ({ selector })),
   });
 
   beforeEach(() => {
@@ -281,6 +285,7 @@ describe("ScreenshotTool retryScreenshot", () => {
     viewportSize: vi.fn(() => ({ width: 1024, height: 768 })),
     setViewportSize: vi.fn(async () => {}),
     url: vi.fn(() => "http://localhost:6006/iframe.html?id=button--primary"),
+    locator: vi.fn((selector: string) => ({ selector })),
   });
 
   const failResult = {
@@ -502,6 +507,7 @@ describe("ScreenshotTool context lifecycle", () => {
         return context;
       }),
       close: vi.fn(async () => {}),
+      version: vi.fn(() => "159.0.0.0"),
     };
 
     return { browser, contexts };
@@ -763,6 +769,7 @@ describe("ScreenshotTool browser config", () => {
       emit: (event: string) => {
         for (const listener of listeners[event] ?? []) listener();
       },
+      version: () => "159.0.0.0",
     };
 
     return { browser, contextOptions, contexts };
@@ -797,7 +804,7 @@ describe("ScreenshotTool browser config", () => {
     });
   });
 
-  it("launches with exactly today's options when nothing is configured", async () => {
+  it("launches Chromium hardened, with cappa's context defaults", async () => {
     const { browser, contextOptions } = createFakeBrowser();
     const launch = vi
       .spyOn(chromium, "launch")
@@ -807,7 +814,10 @@ describe("ScreenshotTool browser config", () => {
     const tool = new ScreenshotTool({ outputDir: "/tmp" });
     await tool.init();
 
-    expect(launch).toHaveBeenCalledWith({ headless: true });
+    expect(launch).toHaveBeenCalledWith({
+      headless: true,
+      args: [...RENDER_HARDENING_ARGS],
+    });
     expect(connect).not.toHaveBeenCalled();
     // [0] is the throwaway context that measures the default user agent.
     expect(contextOptions[1]).toEqual({
@@ -909,7 +919,11 @@ describe("ScreenshotTool browser config", () => {
       timeout: 5_000,
       headers: {
         "x-playwright-launch-options": JSON.stringify({
-          args: ["--font-render-hinting=none"],
+          args: [
+            "--disable-lcd-text",
+            "--disable-skia-runtime-opts",
+            "--font-render-hinting=none",
+          ],
           headless: true,
         }),
         authorization: "Bearer x",
@@ -1030,7 +1044,10 @@ describe("ScreenshotTool browser config", () => {
       expect(connect).toHaveBeenCalledWith("ws://127.0.0.1:49153/", {
         exposeNetwork: "<loopback>",
         headers: {
-          "x-playwright-launch-options": JSON.stringify({ headless: true }),
+          "x-playwright-launch-options": JSON.stringify({
+            headless: true,
+            args: RENDER_HARDENING_ARGS,
+          }),
         },
       });
 
@@ -1304,5 +1321,80 @@ describe("describeConnectError", () => {
     );
 
     expect(error.message).toMatch(/playwright-core \d+\.\d+\.\d+/);
+  });
+});
+
+describe("ScreenshotTool environment", () => {
+  it("names both environments when a baseline from elsewhere fails", async () => {
+    const png = await sharp({
+      create: { width: 2, height: 2, channels: 4, background: "#000" },
+    })
+      .png()
+      .toBuffer();
+    const compared = vi.mocked(pixelCompare.compareImages);
+    const compare = async (environment: string) => {
+      compared.mockResolvedValue({
+        numDiffPixels: 4,
+        totalPixels: 4,
+        percentDifference: 100,
+        passed: false,
+        differentSizes: false,
+      });
+      const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 1 });
+      tool.browser = {} as never;
+      tool.environment = "linux chromium/159.0.0.0";
+      const warn = vi.spyOn(tool.logger, "warn").mockClear();
+      await tool.retryScreenshot(
+        {
+          screenshot: async () => png,
+          locator: () => ({}),
+          url: () => "",
+        } as never,
+        withEnvironment(png, environment),
+        {},
+      );
+      const [, actual] = compared.mock.lastCall as [Buffer, Buffer];
+      expect(await readEnvironment(actual)).toBe("linux chromium/159.0.0.0");
+      return warn.mock.calls.map(([message]) => String(message));
+    };
+
+    expect(await compare("macos chromium/150.0.0.0")).toContainEqual(
+      expect.stringContaining("Baseline was rendered on macOS"),
+    );
+    expect(await compare("linux chromium/159.0.0.0")).not.toContainEqual(
+      expect.stringContaining("Baseline was rendered on"),
+    );
+  });
+});
+
+describe("ScreenshotTool variant waits", () => {
+  it("prefers a variant's own waitForStability", async () => {
+    const tool = new ScreenshotTool({ outputDir: "/tmp" });
+    tool.browser = {} as never;
+    vi.spyOn(tool as any, "captureSingleScreenshot").mockResolvedValue({
+      filename: "x.png",
+    });
+    const page = { goto: vi.fn(), addStyleTag: vi.fn() };
+    const shared = vi.fn(async () => {});
+    const own = vi.fn(async () => {});
+
+    await tool.captureWithVariants(
+      page as never,
+      "x.png",
+      "http://x/",
+      {},
+      [
+        { id: "a", url: "http://x/a" },
+        { id: "b", url: "http://x/b" },
+      ],
+      {
+        skipBaseNavigation: true,
+        waitForStability: shared,
+        variants: { a: { waitForStability: own } },
+      },
+    );
+
+    expect(own).toHaveBeenCalledOnce();
+    expect(shared).toHaveBeenCalledOnce();
   });
 });
