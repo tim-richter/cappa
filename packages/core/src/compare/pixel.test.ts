@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
-import { compare as blazediffCompare } from "@blazediff/core-native";
+import { diff as blazediffDiff } from "@blazediff/core-native";
+import { initLogger } from "@cappa/logger";
 import sharp from "sharp";
 import {
   afterAll,
@@ -14,7 +15,6 @@ import {
 } from "vitest";
 import { PNG as CappaPNG } from "../features/png/png";
 import {
-  type CompareOptions,
   type CompareResult,
   compareImages,
   imagesMatch,
@@ -25,7 +25,7 @@ import {
 vi.mock("@blazediff/core-native", async (importOriginal) => {
   const original =
     await importOriginal<typeof import("@blazediff/core-native")>();
-  return { ...original, compare: vi.fn(original.compare) };
+  return { ...original, diff: vi.fn(original.diff) };
 });
 
 // Test utilities
@@ -316,7 +316,7 @@ describe("compare", () => {
       const image1 = await createCheckerboardPNG(50, 50, 5);
       const image2 = await createCheckerboardPNG(50, 50, 6); // Slightly different pattern
 
-      const options: CompareOptions = {
+      const options = {
         threshold: 0.2,
         includeAA: true,
       };
@@ -373,19 +373,9 @@ describe("compare", () => {
       const after = await createRectPNG(width, height, [10, 10, 80, 80]);
 
       const { diffBuffer } = await compareImages(before, after, true);
-      const uncompressed = await compareImages(before, after, true, {
-        compression: 0,
-      } as CompareOptions);
 
-      const rawSize = width * height * 4;
-      expect(diffBuffer?.length).toBeLessThan(rawSize / 20);
-      expect(uncompressed.diffBuffer?.length).toBeGreaterThan(rawSize / 20);
-      if (!diffBuffer || !uncompressed.diffBuffer) throw new Error("No diff");
-      const [a, b] = await Promise.all([
-        CappaPNG.load(diffBuffer),
-        CappaPNG.load(uncompressed.diffBuffer),
-      ]);
-      expect(a.data.equals(b.data)).toBe(true);
+      // Even one byte per pixel, a palette PNG's uncompressed size, is far more.
+      expect(diffBuffer?.length).toBeLessThan((width * height) / 20);
     });
 
     it("should handle identical file paths", async () => {
@@ -670,7 +660,7 @@ describe("compare", () => {
     });
 
     beforeEach(() => {
-      vi.mocked(blazediffCompare).mockClear();
+      vi.mocked(blazediffDiff).mockClear();
     });
 
     it.each([
@@ -686,7 +676,7 @@ describe("compare", () => {
           fastBufferCheck: true,
         });
 
-        expect(blazediffCompare).not.toHaveBeenCalled();
+        expect(blazediffDiff).not.toHaveBeenCalled();
         expect(result).toEqual({
           numDiffPixels: 0,
           totalPixels: 40 * 30,
@@ -700,7 +690,7 @@ describe("compare", () => {
 
     it("is on by default", async () => {
       expect(await imagesMatch(baselinePath, copyPath)).toBe(true);
-      expect(blazediffCompare).not.toHaveBeenCalled();
+      expect(blazediffDiff).not.toHaveBeenCalled();
     });
 
     it("compares pixels when turned off", async () => {
@@ -708,7 +698,7 @@ describe("compare", () => {
         fastBufferCheck: false,
       });
 
-      expect(blazediffCompare).toHaveBeenCalledOnce();
+      expect(blazediffDiff).toHaveBeenCalledOnce();
       expect(result.passed).toBe(true);
     });
 
@@ -721,7 +711,7 @@ describe("compare", () => {
 
       await compareImages(png, changed);
 
-      expect(blazediffCompare).toHaveBeenCalledOnce();
+      expect(blazediffDiff).toHaveBeenCalledOnce();
     });
 
     it("still rejects identical buffers that are not PNGs", async () => {
@@ -734,15 +724,38 @@ describe("compare", () => {
   });
 
   describe("performance optimizations", () => {
-    it("should not write temp files when both inputs are paths", async () => {
+    it("leaves no temp files behind and never writes the inputs out", async () => {
       const writeSpy = vi.spyOn(fsp, "writeFile");
-      const redPath = path.join(testDir, "red.png");
-      const bluePath = path.join(testDir, "blue.png");
+      const mkdtempSpy = vi.spyOn(fsp, "mkdtemp");
+      const small = await createRectPNG(60, 40, [10, 10, 40, 10]);
+      const large = await createRectPNG(60, 60, [10, 40, 40, 10]);
 
-      await compareImages(redPath, bluePath);
+      // Count only: no temp directory at all, even on a size change.
+      await compareImages(small, large);
+      expect(mkdtempSpy).not.toHaveBeenCalled();
 
+      await compareImages(small, large, true);
+      expect(mkdtempSpy).toHaveBeenCalledOnce();
+      const dir = await mkdtempSpy.mock.results[0]?.value;
+      expect(fs.existsSync(dir)).toBe(false);
       expect(writeSpy).not.toHaveBeenCalled();
+
       writeSpy.mockRestore();
+      mkdtempSpy.mockRestore();
+    });
+
+    it("reports an unreadable image instead of throwing", async () => {
+      initLogger(0);
+      const valid = await createSolidColorPNG(50, 50, [255, 0, 0, 255]);
+      // A valid signature and header, but no image data.
+      const truncated = (
+        await createSolidColorPNG(50, 50, [0, 0, 255, 255])
+      ).subarray(0, 40);
+
+      const result = await compareImages(truncated, valid, true);
+
+      expect(result.passed).toBe(false);
+      expect(result.error).toBeTruthy();
     });
 
     it("should not call PNG.load for dimension extraction", async () => {

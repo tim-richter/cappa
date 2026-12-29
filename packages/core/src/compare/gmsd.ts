@@ -1,10 +1,11 @@
 import fs from "node:fs";
 import gmsd, { type GmsdOptions } from "@blazediff/gmsd";
 import { getLogger } from "@cappa/logger";
+import { padToCommonCanvas } from "../features/png/canvas";
 import { PNG } from "../features/png/png";
 import type { DiffConfigGMSD } from "../types";
 
-export type CompareOptions = GmsdOptions;
+export type CompareOptions = Pick<GmsdOptions, "downsample" | "c">;
 
 export interface CompareResult {
   gmsd: number;
@@ -18,17 +19,6 @@ export interface CompareResult {
    */
   differentSizes?: boolean;
 }
-
-const compare = (
-  image1: Uint8Array | Uint8ClampedArray,
-  image2: Uint8Array | Uint8ClampedArray,
-  diff: Uint8Array | Uint8ClampedArray | undefined,
-  width: number,
-  height: number,
-  options?: GmsdOptions,
-) => {
-  return gmsd(image1, image2, diff, width, height, options);
-};
 
 /**
  * Compare two PNG images and return the difference
@@ -54,22 +44,27 @@ export async function compareImagesGMSD(
   // showing where the images diverge rather than a bare `Infinity`.
   const differentSizes =
     loaded1.width !== loaded2.width || loaded1.height !== loaded2.height;
-  const width = Math.max(loaded1.width, loaded2.width);
-  const height = Math.max(loaded1.height, loaded2.height);
-  const png1 = differentSizes
-    ? loaded1.padTo(width, height, loaded1.edgeColor())
-    : loaded1;
-  const png2 = differentSizes
-    ? loaded2.padTo(width, height, loaded2.edgeColor())
-    : loaded2;
+  const { expected, actual, width, height } = differentSizes
+    ? padToCommonCanvas(loaded1, loaded2)
+    : {
+        expected: loaded1,
+        actual: loaded2,
+        width: loaded1.width,
+        height: loaded1.height,
+      };
 
   const diff = withDiff ? PNG.create(width, height) : undefined;
 
   try {
-    const gmsd = compare(png1.data, png2.data, diff?.data, width, height, {
+    const result = gmsd(expected, actual, {
       downsample: options.downsample ?? 0,
       c: options.c ?? 170,
+      output: diff,
     });
+    if (result.kind !== "compared") {
+      throw new Error("Images have different sizes");
+    }
+    const { score } = result;
 
     // Convert diff image to buffer
     const diffBuffer = diff
@@ -77,13 +72,13 @@ export async function compareImagesGMSD(
       : undefined;
 
     if (differentSizes) {
-      return { gmsd, diffBuffer, passed: false, differentSizes: true };
+      return { gmsd: score, diffBuffer, passed: false, differentSizes: true };
     }
 
     return {
-      gmsd,
+      gmsd: score,
       diffBuffer,
-      passed: gmsd <= (options.threshold ?? 0.1),
+      passed: score <= (options.threshold ?? 0.1),
     };
   } catch (error) {
     getLogger().error((error as Error).message || "Unknown error");
