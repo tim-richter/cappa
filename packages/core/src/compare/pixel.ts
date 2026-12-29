@@ -119,18 +119,33 @@ async function resolveInputPath(
   return dest;
 }
 
+/**
+ * blazediff's `antialiasing` option for a Cappa diff config.
+ *
+ * The two are opposites: `antialiasing: true` detects anti-aliased pixels and
+ * leaves them out of the count, `includeAA: true` counts them.
+ */
+export const toNativeAntialiasing = (
+  config: Pick<DiffConfig, "includeAA"> | undefined,
+): boolean => !(config?.includeAA ?? false);
+
+/**
+ * blazediff writes uncompressed PNGs by default, which makes the diff of a
+ * full-page screenshot tens of megabytes. Level 1 is about 100x smaller in
+ * practice and no slower overall, since there is far less to write and read.
+ */
+const DEFAULT_DIFF_COMPRESSION = 1;
+
 function toNativeOptions(config: DiffConfig): BlazeDiffOptions {
   const extra = config as CompareOptions;
   const out: BlazeDiffOptions = {
     threshold: extra.threshold,
-    antialiasing: extra.includeAA ?? false,
+    antialiasing: toNativeAntialiasing(extra),
+    compression: extra.compression ?? DEFAULT_DIFF_COMPRESSION,
   };
 
   if (extra.diffMask !== undefined) {
     out.diffMask = extra.diffMask;
-  }
-  if (extra.compression !== undefined) {
-    out.compression = extra.compression;
   }
   if (extra.quality !== undefined) {
     out.quality = extra.quality;
@@ -324,7 +339,7 @@ async function interpretBestEffort(
     return await interpret(expectedPath, actualPath, undefined, {
       source: "pixel",
       threshold: options.threshold,
-      antialiasing: options.includeAA ?? false,
+      antialiasing: toNativeAntialiasing(options),
     });
   } catch {
     // Interpretation is best-effort; don't fail the comparison.

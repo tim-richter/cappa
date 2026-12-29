@@ -8,6 +8,7 @@ import {
   interpret,
 } from "@blazediff/interpret-native";
 import sharp from "sharp";
+import { toNativeAntialiasing } from "../compare/pixel";
 import { writeCommonCanvas } from "../features/png/canvas";
 import { mapWithConcurrency } from "../mapWithConcurrency";
 import { collectScreenshots } from "../screenshots/collectScreenshots";
@@ -318,7 +319,7 @@ const interpretationFor = async (
     return await interpret(expectedPath, actualPath, undefined, {
       source: "pixel",
       threshold: pixel?.threshold,
-      antialiasing: pixel?.includeAA ?? false,
+      antialiasing: toNativeAntialiasing(pixel),
     });
   } catch {
     return undefined;

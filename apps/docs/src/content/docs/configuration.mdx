@@ -233,7 +233,8 @@ The following options apply when `diff.type` is `"pixel"`.
 - **type**: `boolean`
 - **default**: `false`
 
-Whether to include anti-aliased pixels in the diff count.
+Whether to include anti-aliased pixels in the diff count. When `false`, pixels that differ only
+because of anti-aliasing are detected and ignored; when `true`, they count like any other pixel.
 For most users this should be false, because it makes comparisons very sensitive to sub-pixel differences of
 fonts and other UI elements.
 
