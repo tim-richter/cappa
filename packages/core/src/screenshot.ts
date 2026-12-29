@@ -1381,27 +1381,27 @@ class ScreenshotTool {
     const baseDiffFilename = extras.diffImageFilename ?? baseFilename;
     const baseDiffOverride = extras.diff;
 
-    // Capture base screenshot
-    let baseStart: number;
-    if (!extras.skipBaseNavigation) {
-      baseStart = performance.now();
-      getLogger().debug(`Going to base URL: ${baseUrl}`);
-      await page.goto(baseUrl, { timeout: this.connectionTimeout });
-      await this.applyScreenshotOptimizations(page);
-      await extras.waitForStability?.(page);
-    } else {
-      baseStart = performance.now();
-    }
-
-    const baseCaptureResult = await this.captureSingleScreenshot(
+    // Every page loads and settles at the viewport it is captured at: resized
+    // only for the shot, a component that reads the width on mount would show
+    // the wrong layout, and whatever the resize triggers would go unwaited.
+    const baseCaptureResult = await this.withViewport(
       page,
-      baseFilename,
-      baseOptions,
-      {
-        saveDiffImage: baseSaveDiff,
-        diffImageFilename: baseDiffFilename,
-        diff: baseDiffOverride,
-        captureStart: extras.captureStart ?? baseStart,
+      baseOptions.viewport,
+      async () => {
+        const baseStart = performance.now();
+        if (!extras.skipBaseNavigation) {
+          getLogger().debug(`Going to base URL: ${baseUrl}`);
+          await page.goto(baseUrl, { timeout: this.connectionTimeout });
+          await this.applyScreenshotOptimizations(page);
+          await extras.waitForStability?.(page);
+        }
+
+        return this.captureSingleScreenshot(page, baseFilename, baseOptions, {
+          saveDiffImage: baseSaveDiff,
+          diffImageFilename: baseDiffFilename,
+          diff: baseDiffOverride,
+          captureStart: extras.captureStart ?? baseStart,
+        });
       },
     );
 
@@ -1430,31 +1430,36 @@ class ScreenshotTool {
         continue;
       }
 
-      // Navigate to variant URL and apply optimizations
-      const variantStart = performance.now();
-      getLogger().debug(`Going to variant URL: ${variant.url}`);
-      await page.goto(variant.url, { timeout: this.connectionTimeout });
-      await this.applyScreenshotOptimizations(page);
-
       const variantExtra = extras.variants?.[variant.id];
       const waitForStability =
         variantExtra?.waitForStability ?? extras.waitForStability;
-      await waitForStability?.(page);
-
       const variantSaveDiff = variantExtra?.saveDiffImage ?? baseSaveDiff;
       const variantDiffFilename =
         variantExtra?.diffImageFilename ?? variantFilename;
       const variantDiffOverride = variantExtra?.diff ?? baseDiffOverride;
 
-      const variantCaptureResult = await this.captureSingleScreenshot(
+      const variantCaptureResult = await this.withViewport(
         page,
-        variantFilename,
-        variantOptions,
-        {
-          saveDiffImage: variantSaveDiff,
-          diffImageFilename: variantDiffFilename,
-          diff: variantDiffOverride,
-          captureStart: variantStart,
+        variantOptions.viewport,
+        async () => {
+          // Navigate to variant URL and apply optimizations
+          const variantStart = performance.now();
+          getLogger().debug(`Going to variant URL: ${variant.url}`);
+          await page.goto(variant.url, { timeout: this.connectionTimeout });
+          await this.applyScreenshotOptimizations(page);
+          await waitForStability?.(page);
+
+          return this.captureSingleScreenshot(
+            page,
+            variantFilename,
+            variantOptions,
+            {
+              saveDiffImage: variantSaveDiff,
+              diffImageFilename: variantDiffFilename,
+              diff: variantDiffOverride,
+              captureStart: variantStart,
+            },
+          );
         },
       );
 
