@@ -633,8 +633,8 @@ importers:
         specifier: ^2.0.1
         version: 2.0.1
       '@blazediff/interpret-native':
-        specifier: ^6.4.0
-        version: 6.4.0
+        specifier: ^7.1.3
+        version: 7.1.3
       '@cappa/logger':
         specifier: workspace:*
         version: link:../logger
@@ -1183,38 +1183,38 @@ packages:
   '@blazediff/gmsd@2.0.1':
     resolution: {integrity: sha512-QQSba9fyh+dAYSSaa6GSymK8JnPKCMmHqnRyWt+QLdOAFFjQTSOUVaVCIRbNhMRUayXWnAvbfcMqwWBHzhG1VQ==}
 
-  '@blazediff/interpret-native-darwin-arm64@6.4.0':
-    resolution: {integrity: sha512-q/sJqsLUI6zafG6d+JIFMfN6YP8WaGWFnimDzX4DQxWqOC6GM+GyQplfMEgt5g790nZ6ASveofmuSjDkRbnFtw==}
+  '@blazediff/interpret-native-darwin-arm64@7.1.3':
+    resolution: {integrity: sha512-pMDYtkJPssBC5oHL+u0Gyi4UVGPbEgMC1qQ4/CljifESkn+WbhzjTi0zPadFKzkVZRZp5vBasvsBN+unuZis4A==}
     cpu: [arm64]
     os: [darwin]
 
-  '@blazediff/interpret-native-darwin-x64@6.4.0':
-    resolution: {integrity: sha512-XNn2Vet9EccrrHdArBT1pabjDDKNdl4hNAKyhVrrqtSuvQRphgJPZlvMGo3zgFuzp2XHKevWTn6sOWb5G4Pnng==}
+  '@blazediff/interpret-native-darwin-x64@7.1.3':
+    resolution: {integrity: sha512-6pdw+tGGOEdb1QxfyMdPn/Xg91bZrT1fqsnDJqzBq/k6L2YnKuf85/KVo2IiqzC5P0MUcFX0PRtukJhIz6nyVw==}
     cpu: [x64]
     os: [darwin]
 
-  '@blazediff/interpret-native-linux-arm64@6.4.0':
-    resolution: {integrity: sha512-KVOght++qXaEjLjtYKX9e/ag/Z9nHvEn1PG11NSMGOoCrKto632Vcsbn1OnaJBcCorzpnKQljMb9TyAX6T86uQ==}
+  '@blazediff/interpret-native-linux-arm64@7.1.3':
+    resolution: {integrity: sha512-JSnheTkfe4xvfkzPPn4FRBmDTDw9BxnGODTSL3+P7oVVw4bXO2Yx3MheJrTW2SFsxOflM0Yhb2fsz+vyfrKjdw==}
     cpu: [arm64]
     os: [linux]
 
-  '@blazediff/interpret-native-linux-x64@6.4.0':
-    resolution: {integrity: sha512-Q7J29aak/zRjC9c+/CEV2ZcRyp6ggBR1TVAd5nwIJELSzimgzSjzzb7AzbTiZFDgBfsvNNHGvCB+ra2Ilo6knQ==}
+  '@blazediff/interpret-native-linux-x64@7.1.3':
+    resolution: {integrity: sha512-oSOIjLhAdqdLy5+nSnFEaI4Qec0ixGMaspcbJQjQjiRyhYhKs6SCP7RwVYoxSL0uV4GEAowyKOsWMTXetajPow==}
     cpu: [x64]
     os: [linux]
 
-  '@blazediff/interpret-native-win32-arm64@6.4.0':
-    resolution: {integrity: sha512-ZCgiBTwGVzgCEGhIHOCqAzfY2jv3UfTPOEN2quD11s6WcWCctXTjUVHo+LSAs+fwIHRjDSy2nSEGQT4ssse56Q==}
+  '@blazediff/interpret-native-win32-arm64@7.1.3':
+    resolution: {integrity: sha512-KT/pMWQtrw5rESxr4czd+h9qnvNNEOTqAPQGmAU5Y1ioA8LwQCPNC9ocOHc7/kvO6zEj+h1ZAwt3LJIpUo5nUg==}
     cpu: [arm64]
     os: [win32]
 
-  '@blazediff/interpret-native-win32-x64@6.4.0':
-    resolution: {integrity: sha512-lh7ZYhnYu2eUFEzVcnNSMyVWbq6uSw74CbqTYziGF4gkgvXWrk6wBmt3ozdyEcqeKeJR7rdVH5sKPxIzRMtsQg==}
+  '@blazediff/interpret-native-win32-x64@7.1.3':
+    resolution: {integrity: sha512-QrypUS5PCiwxHzC4UBGATbcy4B+8ljwMfj8lNVAe7jFU6eG6lQbQ1HPyG+0rYNPHXQxUWSwk7V5wo/w1oE/oUg==}
     cpu: [x64]
     os: [win32]
 
-  '@blazediff/interpret-native@6.4.0':
-    resolution: {integrity: sha512-Tg0ayj3UF+aS3x7AOI3z2ZZgVHbM8ag9+YjID0NfY9eeg/nQ8ZOjQS1agCgOmKXf/9LCMzrMSDgJZLj/yjKIBQ==}
+  '@blazediff/interpret-native@7.1.3':
+    resolution: {integrity: sha512-nXjKQJIsxTokeGbera7xoHVo+J9+ZzCLA0xOThCyOVy7IptaKW0Jea5apqWAMLKwpF3P2VtamMb1T4zPxPO5Cw==}
 
   '@braidai/lang@1.1.2':
     resolution: {integrity: sha512-qBcknbBufNHlui137Hft8xauQMTZDKdophmLFv05r2eNmdIv/MlPuP4TdUknHG68UdWLgVZwgxVe735HzJNIwA==}
@@ -8424,32 +8424,32 @@ snapshots:
 
   '@blazediff/gmsd@2.0.1': {}
 
-  '@blazediff/interpret-native-darwin-arm64@6.4.0':
+  '@blazediff/interpret-native-darwin-arm64@7.1.3':
     optional: true
 
-  '@blazediff/interpret-native-darwin-x64@6.4.0':
+  '@blazediff/interpret-native-darwin-x64@7.1.3':
     optional: true
 
-  '@blazediff/interpret-native-linux-arm64@6.4.0':
+  '@blazediff/interpret-native-linux-arm64@7.1.3':
     optional: true
 
-  '@blazediff/interpret-native-linux-x64@6.4.0':
+  '@blazediff/interpret-native-linux-x64@7.1.3':
     optional: true
 
-  '@blazediff/interpret-native-win32-arm64@6.4.0':
+  '@blazediff/interpret-native-win32-arm64@7.1.3':
     optional: true
 
-  '@blazediff/interpret-native-win32-x64@6.4.0':
+  '@blazediff/interpret-native-win32-x64@7.1.3':
     optional: true
 
-  '@blazediff/interpret-native@6.4.0':
+  '@blazediff/interpret-native@7.1.3':
     optionalDependencies:
-      '@blazediff/interpret-native-darwin-arm64': 6.4.0
-      '@blazediff/interpret-native-darwin-x64': 6.4.0
-      '@blazediff/interpret-native-linux-arm64': 6.4.0
-      '@blazediff/interpret-native-linux-x64': 6.4.0
-      '@blazediff/interpret-native-win32-arm64': 6.4.0
-      '@blazediff/interpret-native-win32-x64': 6.4.0
+      '@blazediff/interpret-native-darwin-arm64': 7.1.3
+      '@blazediff/interpret-native-darwin-x64': 7.1.3
+      '@blazediff/interpret-native-linux-arm64': 7.1.3
+      '@blazediff/interpret-native-linux-x64': 7.1.3
+      '@blazediff/interpret-native-win32-arm64': 7.1.3
+      '@blazediff/interpret-native-win32-x64': 7.1.3
 
   '@braidai/lang@1.1.2': {}
 
