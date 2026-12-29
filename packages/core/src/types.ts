@@ -46,8 +46,8 @@ export interface DiffConfig {
    * Use fast buffer comparison for identical images
    * Default = true
    *
-   * No effect for pixel diff: comparisons use `@blazediff/core-native`, which already
-   * applies block-based skipping internally.
+   * Screenshots whose files are byte-for-byte the same pass without being decoded
+   * and compared pixel by pixel. Pixel diff only.
    */
   fastBufferCheck?: boolean;
   /**

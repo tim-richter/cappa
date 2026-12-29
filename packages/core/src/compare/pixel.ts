@@ -56,6 +56,51 @@ async function ensureTempRoot(state: TempState): Promise<string> {
   return state.tempRoot;
 }
 
+function assertPngSignature(buffer: Buffer): void {
+  if (!isValidPngSignature(buffer)) {
+    throw new Error("Invalid PNG buffer: missing PNG signature");
+  }
+}
+
+async function byteLength(source: string | Buffer): Promise<number> {
+  return typeof source === "string"
+    ? (await fsp.stat(source)).size
+    : source.length;
+}
+
+/** Whether both images are the same bytes. Files are only read when their sizes match. */
+async function haveSameBytes(
+  image1: string | Buffer,
+  image2: string | Buffer,
+): Promise<boolean> {
+  const [length1, length2] = await Promise.all([
+    byteLength(image1),
+    byteLength(image2),
+  ]);
+  if (length1 !== length2) return false;
+
+  const [bytes1, bytes2] = await Promise.all(
+    [image1, image2].map((source) =>
+      typeof source === "string" ? fsp.readFile(source) : source,
+    ),
+  );
+  if (!bytes1 || !bytes2?.equals(bytes1)) return false;
+
+  assertPngSignature(bytes1);
+  return true;
+}
+
+function matchResult(totalPixels: number): CompareResult {
+  return {
+    numDiffPixels: 0,
+    totalPixels,
+    percentDifference: 0,
+    diffBuffer: undefined,
+    passed: true,
+    differentSizes: false,
+  };
+}
+
 async function resolveInputPath(
   source: string | Buffer,
   fileName: string,
@@ -66,9 +111,7 @@ async function resolveInputPath(
     return path.resolve(source);
   }
 
-  if (!isValidPngSignature(source)) {
-    throw new Error("Invalid PNG buffer: missing PNG signature");
-  }
+  assertPngSignature(source);
 
   const root = await ensureTempRoot(state);
   const dest = path.join(root, fileName);
@@ -111,6 +154,14 @@ export async function compareImages(
   withDiff: boolean = false,
   options: DiffConfig = {},
 ): Promise<CompareResult> {
+  if (
+    (options.fastBufferCheck ?? true) &&
+    (await haveSameBytes(image1, image2))
+  ) {
+    const { width, height } = await readIhdrDimensions(image1);
+    return matchResult(width * height);
+  }
+
   const state: TempState = {};
   let diffPath: string | undefined;
 
@@ -164,14 +215,7 @@ export async function compareImages(
     const totalPixels = width * height;
 
     if (nativeResult.match) {
-      return {
-        numDiffPixels: 0,
-        totalPixels,
-        percentDifference: 0,
-        diffBuffer: undefined,
-        passed: isPassed(0, 0, options),
-        differentSizes: false,
-      };
+      return matchResult(totalPixels);
     }
 
     const diffBuffer =
