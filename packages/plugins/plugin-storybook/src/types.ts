@@ -11,6 +11,24 @@ export interface StorybookRenderOptions {
 
 export type DiffOptionsStorybook = DiffOptions;
 
+/**
+ * What else to wait for before a story is captured. Cappa always waits for the
+ * load event, fonts, images, a quiet DOM and the play function.
+ */
+export interface StoryWaitOptions {
+  /** Wait for an element matching this selector to be visible. */
+  waitForSelector?: string;
+  /**
+   * Wait until no request has been in flight for 500ms, for stories that fetch
+   * after rendering. Gives up after 15s, and costs every story it is set for
+   * at least those 500ms.
+   * @default false
+   */
+  waitForNetworkIdle?: boolean;
+  /** Wait this long (ms) after everything else. */
+  waitForTimeout?: number;
+}
+
 export interface ScreenshotVariantOverrideStorybook {
   fullPage?: boolean;
   /**
@@ -25,6 +43,11 @@ export interface ScreenshotVariantOverrideStorybook {
    */
   scale?: ScreenshotScale;
   delay?: number;
+  /**
+   * Extra conditions to wait for before capturing, merged over the plugin's
+   * `wait` — and, on a variant, over the story's.
+   */
+  wait?: StoryWaitOptions;
   skip?: boolean;
   mask?: string[];
   omitBackground?: boolean;

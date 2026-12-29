@@ -5,8 +5,10 @@ import { afterAll, describe, expect, it } from "vitest";
 import {
   DEFAULT_CONTAINER_IMAGE,
   playwright,
+  RENDER_HARDENING_ARGS,
   resolveBrowserConfig,
   resolveContainerOptions,
+  resolveLaunchOptions,
 } from "./playwright";
 
 describe("playwright()", () => {
@@ -273,5 +275,47 @@ describe("resolveContainerOptions build", () => {
     ["a directory", "docker", /does not exist/],
   ])("rejects %s", (_label, value, message) => {
     expect(() => resolve(value)).toThrow(message);
+  });
+});
+
+describe("resolveLaunchOptions", () => {
+  const launchOptions = (
+    options: Parameters<typeof playwright>[0],
+    browser: "chromium" | "firefox" = "chromium",
+  ) =>
+    resolveLaunchOptions(
+      resolveBrowserConfig({
+        provider: playwright(options),
+        instances: [{ browser }],
+      }),
+    );
+
+  it("adds the hardening args before the configured ones", () => {
+    expect(launchOptions({ launchOptions: { args: ["--mine"] } })).toEqual({
+      headless: true,
+      args: [...RENDER_HARDENING_ARGS, "--mine"],
+    });
+  });
+
+  it("leaves a switch the config sets itself alone", () => {
+    const { args } = launchOptions({
+      launchOptions: { args: ["--font-render-hinting=full"] },
+    });
+    expect(args?.filter((a) => a.startsWith("--font-render-hinting"))).toEqual([
+      "--font-render-hinting=full",
+    ]);
+  });
+
+  it("adds nothing when turned off, or for another browser", () => {
+    expect(launchOptions({ hardenRendering: false })).toEqual({
+      headless: true,
+    });
+    expect(launchOptions({}, "firefox")).toEqual({ headless: true });
+  });
+
+  it("rejects a hardenRendering that is not a boolean", () => {
+    expect(() => launchOptions({ hardenRendering: "yes" as never })).toThrow(
+      /hardenRendering must be a boolean/,
+    );
   });
 });

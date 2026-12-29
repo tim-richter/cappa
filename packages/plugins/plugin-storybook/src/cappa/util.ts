@@ -1,5 +1,9 @@
 import type { Page } from "playwright-core";
+import type { StoryWaitOptions } from "../types";
 import type { StorybookStory } from "./plugin";
+
+/** Upper bound for `waitForNetworkIdle` and `waitForSelector`. */
+const WAIT_TIMEOUT_MS = 15_000;
 
 /**
  * Disable CSS transitions, animations, and scrollbars
@@ -88,6 +92,26 @@ export const waitForVisualIdle = async (page: Page) => {
       }),
     { minIdleMs: 100 },
   );
+};
+
+/**
+ * Wait for the conditions a story asked for on top of visual stability. They
+ * come first: what they wait for is what makes the page change again.
+ */
+export const waitForStoryConditions = async (
+  page: Page,
+  { waitForNetworkIdle, waitForSelector }: StoryWaitOptions,
+) => {
+  if (waitForNetworkIdle) {
+    await page
+      .waitForLoadState("networkidle", { timeout: WAIT_TIMEOUT_MS })
+      .catch(() => {
+        // A story that polls never goes idle; capture it anyway.
+      });
+  }
+  if (waitForSelector) {
+    await page.waitForSelector(waitForSelector, { timeout: WAIT_TIMEOUT_MS });
+  }
 };
 
 /**

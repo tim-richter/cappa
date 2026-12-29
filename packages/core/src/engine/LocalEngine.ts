@@ -1,6 +1,7 @@
 import { getLogger } from "@cappa/logger";
 import type { LogConsoleEvents } from "../consoleEvents";
 import type { CropSetting } from "../crop";
+import type { DeterministicSetting } from "../deterministic";
 import { ScreenshotFileSystem } from "../filesystem";
 import type { BrowserConfig } from "../playwright";
 import type { PluginTask } from "../plugin";
@@ -63,6 +64,8 @@ export type LocalEngineOptions = {
   connectionTimeout?: number;
   /** Provider, headless mode and instance — see `UserConfig.browser`. */
   browser?: BrowserConfig;
+  /** Fixed clock and seeded randomness — see `UserConfig.deterministic`. */
+  deterministic?: DeterministicSetting;
   /**
    * How long the browser stays warm between runs.
    * @default 300_000 (5 minutes)
@@ -202,6 +205,7 @@ export class LocalEngine implements CaptureEngine {
       viewport: this.options.viewport ?? { width: 1920, height: 1080 },
       connectionTimeout: this.options.connectionTimeout,
       browser: this.options.browser,
+      deterministic: this.options.deterministic,
     });
   }
 

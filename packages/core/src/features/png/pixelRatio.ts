@@ -1,5 +1,13 @@
-import { open } from "node:fs/promises";
-import { crc32, createTextChunk, isValidPngSignature } from "./util";
+import {
+  chunksBeforeImage,
+  type HeadChunk,
+  hasIhdr,
+  isTextChunk,
+  readHead,
+  readHeadText,
+  rewriteHead,
+} from "./headChunks";
+import { crc32, createTextChunk } from "./util";
 
 /**
  * A screenshot's pixel ratio — image pixels per CSS pixel — stored in the PNG
@@ -16,18 +24,12 @@ import { crc32, createTextChunk, isValidPngSignature } from "./util";
  *   screenshot opens at its CSS size in tools that honour it.
  *
  * Only written for ratios other than 1. A PNG without the key is 1×, which is
- * what every screenshot taken with `scale: "css"` is — so those stay
- * byte-for-byte what they were, and `fastBufferCheck` keeps matching them.
+ * what every screenshot taken with `scale: "css"` is.
  */
 export const PIXEL_RATIO_KEY = "cappa:pixelRatio";
 
 /** Pixels per metre at 96 DPI, the CSS reference pixel density. */
 const PPM_AT_1X = 96 / 0.0254;
-
-const SIGNATURE_LENGTH = 8;
-const IHDR_END = SIGNATURE_LENGTH + 8 + 13 + 4;
-/** Ancillary chunks before IDAT are few; bound every walk regardless. */
-const MAX_CHUNKS_BEFORE_IDAT = 64;
 
 const roundRatio = (ratio: number) => Math.round(ratio * 100) / 100;
 
@@ -43,42 +45,12 @@ const createPhysChunk = (ratio: number): Buffer => {
   return chunk;
 };
 
-const isRatioText = (type: string, data: Buffer) =>
-  type === "tEXt" &&
-  data.length > PIXEL_RATIO_KEY.length &&
-  data.toString("latin1", 0, PIXEL_RATIO_KEY.length + 1) ===
-    `${PIXEL_RATIO_KEY}\0`;
+const isRatioText = (chunk: HeadChunk) => isTextChunk(chunk, PIXEL_RATIO_KEY);
 
-const parseRatioText = (data: Buffer): number | undefined => {
-  const value = Number(data.toString("latin1", PIXEL_RATIO_KEY.length + 1));
+const parseRatio = (text: string): number | undefined => {
+  const value = Number(text);
   return Number.isFinite(value) && value > 0 ? roundRatio(value) : undefined;
 };
-
-type Chunk = { type: string; start: number; end: number; data: Buffer };
-
-/** The chunks between IHDR and the first IDAT. */
-function* chunksBeforeImage(buffer: Buffer): Generator<Chunk> {
-  let offset = IHDR_END;
-  for (let i = 0; i < MAX_CHUNKS_BEFORE_IDAT; i++) {
-    if (offset + 8 > buffer.length) return;
-    const length = buffer.readUInt32BE(offset);
-    const type = buffer.toString("ascii", offset + 4, offset + 8);
-    const end = offset + 12 + length;
-    if (type === "IDAT" || type === "IEND" || end > buffer.length) return;
-    yield {
-      type,
-      start: offset,
-      end,
-      data: buffer.subarray(offset + 8, offset + 8 + length),
-    };
-    offset = end;
-  }
-}
-
-const hasIhdr = (buffer: Buffer) =>
-  isValidPngSignature(buffer) &&
-  buffer.length >= IHDR_END &&
-  buffer.toString("ascii", 12, 16) === "IHDR";
 
 /**
  * Return `buffer` stamped with `ratio`, replacing any ratio it carried.
@@ -92,58 +64,23 @@ export function withPixelRatio(buffer: Buffer, ratio: number): Buffer {
 
   const stamp = ratio > 0 && roundRatio(ratio) !== 1;
   const chunks = [...chunksBeforeImage(buffer)];
-  const ours = chunks.some((chunk) => isRatioText(chunk.type, chunk.data));
+  const ours = chunks.some(isRatioText);
   if (!stamp && !ours) return buffer;
 
   const drop = chunks.filter(
-    (chunk) =>
-      isRatioText(chunk.type, chunk.data) ||
-      (chunk.type === "pHYs" && (stamp || ours)),
+    (chunk) => isRatioText(chunk) || (chunk.type === "pHYs" && (stamp || ours)),
   );
 
-  const parts: Buffer[] = [buffer.subarray(0, IHDR_END)];
-  if (stamp) {
-    parts.push(
-      createTextChunk(PIXEL_RATIO_KEY, String(roundRatio(ratio))),
-      createPhysChunk(ratio),
-    );
-  }
-  let copyFrom = IHDR_END;
-  for (const chunk of drop) {
-    parts.push(buffer.subarray(copyFrom, chunk.start));
-    copyFrom = chunk.end;
-  }
-  parts.push(buffer.subarray(copyFrom));
-
-  return Buffer.concat(parts);
-}
-
-async function readHead(path: string): Promise<Buffer | undefined> {
-  const fh = await open(path, "r");
-  try {
-    // IHDR first, then walk chunk headers until IDAT, reading only those.
-    const head = Buffer.alloc(IHDR_END);
-    const { bytesRead } = await fh.read(head, 0, IHDR_END, 0);
-    if (bytesRead < IHDR_END || !hasIhdr(head)) return undefined;
-
-    const parts: Buffer[] = [head];
-    const header = Buffer.alloc(8);
-    let offset = IHDR_END;
-    for (let i = 0; i < MAX_CHUNKS_BEFORE_IDAT; i++) {
-      const read = await fh.read(header, 0, 8, offset);
-      if (read.bytesRead < 8) break;
-      const length = header.readUInt32BE(0);
-      const type = header.toString("ascii", 4, 8);
-      if (type === "IDAT" || type === "IEND") break;
-      const chunk = Buffer.alloc(12 + length);
-      await fh.read(chunk, 0, chunk.length, offset);
-      parts.push(chunk);
-      offset += chunk.length;
-    }
-    return Buffer.concat(parts);
-  } finally {
-    await fh.close();
-  }
+  return rewriteHead(
+    buffer,
+    stamp
+      ? [
+          createTextChunk(PIXEL_RATIO_KEY, String(roundRatio(ratio))),
+          createPhysChunk(ratio),
+        ]
+      : [],
+    drop,
+  );
 }
 
 /**
@@ -154,13 +91,8 @@ async function readHead(path: string): Promise<Buffer | undefined> {
 export async function readPixelRatio(source: string | Buffer): Promise<number> {
   try {
     const buffer = typeof source === "string" ? await readHead(source) : source;
-    if (!buffer || !hasIhdr(buffer)) return 1;
-    for (const chunk of chunksBeforeImage(buffer)) {
-      if (isRatioText(chunk.type, chunk.data)) {
-        return parseRatioText(chunk.data) ?? 1;
-      }
-    }
-    return 1;
+    const text = buffer && readHeadText(buffer, PIXEL_RATIO_KEY);
+    return (text && parseRatio(text)) || 1;
   } catch {
     return 1;
   }

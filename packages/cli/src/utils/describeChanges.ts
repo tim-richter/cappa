@@ -1,4 +1,8 @@
-import { describePixelRatioMismatch, normalizeChangeType } from "@cappa/core";
+import {
+  describeEnvironmentMismatch,
+  describePixelRatioMismatch,
+  normalizeChangeType,
+} from "@cappa/core";
 import chalk from "chalk";
 import { z } from "zod";
 
@@ -57,6 +61,8 @@ export type ReportableScreenshot = {
   /** Absent means 1. */
   actualPixelRatio?: number;
   expectedPixelRatio?: number;
+  actualEnvironment?: string;
+  expectedEnvironment?: string;
 };
 
 // Compared case-insensitively: `@blazediff/interpret-native` reports `high`
@@ -186,6 +192,14 @@ export const describeChanges = (
       lines.push(
         `  ${chalk.yellow(describePixelRatioMismatch(expectedRatio, actualRatio))}`,
       );
+    }
+
+    const environmentMismatch = describeEnvironmentMismatch(
+      screenshot.expectedEnvironment,
+      screenshot.actualEnvironment,
+    );
+    if (environmentMismatch) {
+      lines.push(`  ${chalk.yellow(environmentMismatch)}`);
     }
 
     if (interpretation?.summary) {

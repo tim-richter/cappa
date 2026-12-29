@@ -28,6 +28,7 @@ import { AgentVerdictBadge } from "../AgentVerdictBadge";
 import { CategoryBadge } from "../CategoryBadge";
 import { AgentReviewSummary } from "./components/AgentReview";
 import { Diff } from "./components/Diff";
+import { EnvironmentNotice } from "./components/EnvironmentNotice";
 import {
   InspectPanel,
   InspectProvider,
@@ -363,6 +364,12 @@ export function ScreenshotComparison({
         {/* Comparison Content */}
         <div className="flex-1 overflow-hidden p-6 flex flex-col">
           {ratios.mismatch && <PixelRatioNotice ratios={ratios} />}
+          {screenshot.expectedEnvironment && screenshot.actualEnvironment && (
+            <EnvironmentNotice
+              expected={screenshot.expectedEnvironment}
+              actual={screenshot.actualEnvironment}
+            />
+          )}
           {screenshot.category === "changed" && screenshot.review && (
             <AgentReviewSummary review={screenshot.review} />
           )}

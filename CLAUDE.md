@@ -51,8 +51,11 @@ The foundational library. Core exports:
 - `withPixelRatio` / `readPixelRatio` — a screenshot's pixel ratio stored in the PNG (`features/png/pixelRatio.ts`: `cappa:pixelRatio` tEXt + `pHYs`, only for ratios ≠ 1). Stamped at capture, read into `Screenshot.actualPixelRatio`/`expectedPixelRatio`; a baseline at another ratio fails without retries
 - `measureContentClip` / `resolveCrop` — content crop (`src/crop.ts`): measures painted ink in the page and returns a Playwright `clip`
 - `runAgentCheck` / `describeChange` / `renderJudgmentTiles` — agent review (`src/agent/`): a judgment request with region crops for every changed screenshot (no heuristic labels — only a judge labels a change), verdicts tied to an image fingerprint
+- `withEnvironment` / `readEnvironment` — the OS and browser build a screenshot was rendered with, also stored in the PNG (`features/png/environment.ts`, `cappa:environment` tEXt). Only explains a failure (`describeEnvironmentMismatch`), never decides one; `compareImages` strips it before the identical-file check
+- `resolveDeterministic` — `deterministic` config (`src/deterministic.ts`): fixed `Date`, seeded `Math.random`/`crypto.randomUUID`, UTC. Uses `clock.setFixedTime`, not `clock.install`: the plugins' settle waits need `performance.now()` to run
+- `RENDER_HARDENING_ARGS` / `resolveLaunchOptions` — Chromium switches added to every launch unless `playwright({ hardenRendering: false })`
 - `playwright` / `resolveBrowserConfig` — the `browser.provider` factory and its defaults/validation (`src/playwright.ts`, also the `@cappa/core/playwright` subpath)
-- `ensurePlaywrightContainer` / `removePlaywrightContainers` — `playwright({ container })` (`src/container.ts`): starts or reuses the official Playwright image through a configurable container CLI (docker/podman/nerdctl), mounting the host's `playwright-core` as the server so versions always match. `container.build` builds the image from a Dockerfile first (`buildPlaywrightImage`, rebuilt only when its tag's hash changes); `readyTimeout` starts once the image exists
+- `ensurePlaywrightContainer` / `removePlaywrightContainers` — `playwright({ container })` (`src/container.ts`): starts or reuses the official Playwright image through a configurable container CLI (docker/podman/nerdctl), mounting the host's `playwright-core` as the server so versions always match. `container.build` builds the image from a Dockerfile first (`buildPlaywrightImage`, rebuilt only when its tag's hash changes); `readyTimeout` starts once the image exists. The server runs with `--unsafe` on Playwright ≥ 1.60, which otherwise drops launch args; the random `--path` that goes with it is a security measure, as `run-server` checks no `Origin`
 - All public types (`UserConfig`, `Plugin`, `PluginDef`, `Screenshot`, etc.)
 
 Build output: `dist/index.mjs` (ESM) and `dist/index.cjs` (CJS). Peer dep: `playwright-core ^1.55`.
@@ -80,7 +83,9 @@ Fastify server that:
 ### `@cappa/plugin-storybook`
 Two-phase Storybook plugin:
 1. **discover** — queries the Storybook API to list all stories
-2. **execute** — navigates to each story URL and calls `ScreenshotTool.captureScreenshot`
+2. **execute** — navigates to each story URL and calls `ScreenshotTool.captureWithVariants`
+
+Every navigation, variants included, goes through the same `settle` (network idle / selector from `wait`, visual idle, play function). Elements with `data-cappa-mask` are masked by core for every plugin.
 
 Also exports a Storybook addon entry (`./browser`) for in-browser usage. The `./preview` export is the addon's preview annotations (the decorator) as named exports, plus a default `cappa()` CSF Next addon (`definePreviewAddon`, types `parameters.cappa`) — with `definePreview`, Storybook ignores preset `previewAnnotations`, so users must list `cappa()` there. Storybook 11 also needs `./preview` to resolve the addon when `main.ts` passes a package directory (`getAbsolutePath()`). Built with tsdown; peer dep `storybook ^9 || ^10 || ^11`.
 
@@ -135,12 +140,14 @@ export default defineConfig({
     crop: false,                 // true | { root, padding } — crop to painted content (src/crop.ts)
     scale: 'css',                // 'device' → PNG is deviceScaleFactor× larger (Playwright's scale)
   },
+  deterministic: false,          // true | { time, seed } — same clock and randomness on every page load
   review: { theme: 'light' },    // 'light' | 'dark'
   browser: {                     // Vitest-browser-mode shape (src/playwright.ts)
     provider: playwright({       // from '@cappa/core/playwright'
       connectOptions: { wsEndpoint: process.env.CAPPA_BROWSER_WS }, // set → connect(), unset → launch()
       container: true,           // or { cli: 'podman', image, runArgs, keepAlive } — run the official image for the installed playwright-core (src/container.ts); wsEndpoint wins
                                  // or { build: './cappa-browser.Dockerfile' | { dockerfile, context, target, args } } — build the image instead (not with image): PLAYWRIGHT_VERSION build arg, tag cappa-browser:v<version>-<hash> over Dockerfile contents/context/target/args
+      hardenRendering: true,     // default: --disable-lcd-text, --font-render-hinting=none, --disable-skia-runtime-opts
       contextOptions: {},        // merged over reducedMotion/deviceScaleFactor; viewport stays in screenshot
     }),
     headless: true,

@@ -2,8 +2,10 @@ import path from "node:path";
 import {
   type ConfigEnv,
   type ResolvedBrowserConfig,
+  type ResolvedDeterministic,
   type ResolvedWebServerConfig,
   resolveBrowserConfig,
+  resolveDeterministic,
   resolveWebServerConfig,
   type UserConfig,
 } from "@cappa/core";
@@ -22,10 +24,14 @@ import { loadConfig } from "./loadConfig";
  * `browser` has its provider, `headless` and single instance filled in.
  */
 export type ResolvedUserConfig = Required<
-  Omit<UserConfig, "onFail" | "review" | "webServer" | "browser">
+  Omit<
+    UserConfig,
+    "onFail" | "review" | "webServer" | "browser" | "deterministic"
+  >
 > &
   Pick<UserConfig, "onFail"> & {
     review: Required<NonNullable<UserConfig["review"]>>;
+    deterministic: ResolvedDeterministic | false;
     webServer: ResolvedWebServerConfig[];
     browser: ResolvedBrowserConfig;
   };
@@ -113,6 +119,9 @@ export async function getConfig(
     ),
     onFail: userConfig.onFail,
     browser: resolveBrowserConfig(userConfig.browser),
+    // Resolved here so a bad date is a config error, not a failed first run.
+    deterministic:
+      resolveDeterministic(userConfig.deterministic) ?? (false as const),
     screenshot: {
       fullPage: userConfig.screenshot?.fullPage ?? true,
       crop: userConfig.screenshot?.crop ?? false,

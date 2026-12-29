@@ -45,6 +45,8 @@ You can add additional plugin options to filter the stories that are captured:
   [`screenshot.crop`](/configuration#screenshotcrop). Recommended for component libraries: a button
   captured at 1920px wide is mostly empty canvas, which skews every diff percentage. Stories and
   variants can override it with their own `crop` parameter.
+- **`wait`** – Extra conditions every story waits for before it is captured: `waitForNetworkIdle`,
+  `waitForSelector`, `waitForTimeout`. See [Waiting for a story to settle](#waiting-for-a-story-to-settle).
 - **`defaultViewport`** – Override the default Playwright viewport when a story does not supply its
   own settings.
 - **`storybook`** – Render options applied to every story URL: `viewMode`, `args`, `globals`,
@@ -258,6 +260,45 @@ Note that a story added since the last discovery re-runs the whole plugin rather
 capturing nothing — the index cannot know about it yet, and doing nothing on a saved file
 is the more confusing answer.
 
+## Waiting for a story to settle
+
+Before each screenshot, variants included, cappa waits for the load event, fonts, images, 100ms
+without a DOM change and the story's play function. A story that fetches after rendering may need
+more:
+
+| Option | Description | Default |
+| --- | --- | --- |
+| `waitForNetworkIdle` | No request in flight for 500ms. Gives up after 15s and captures anyway. | `false` |
+| `waitForSelector` | An element matching the selector is visible. Fails the story after 15s. | – |
+| `waitForTimeout` | A fixed time (ms) after everything else. | – |
+
+Set them for every story on the plugin, and per story or variant under `parameters.cappa.wait`; the
+more specific one wins, option by option:
+
+```ts title="cappa.config.ts"
+cappaPluginStorybook({
+  storybookUrl: 'http://localhost:6006',
+  wait: { waitForNetworkIdle: true },
+});
+```
+
+```ts title="Dashboard.stories.ts"
+parameters: { cappa: { wait: { waitForSelector: '[data-loaded]' } } },
+```
+
+`waitForNetworkIdle` adds at least half a second to every story it applies to, so prefer setting it
+where it is needed.
+
+## Masking from the markup
+
+An element with a `data-cappa-mask` attribute is masked in every screenshot it appears in, with no
+story parameter needed — handy for a clock or live feed inside a shared component. The value is
+yours to use as a note; only `"false"` (what React renders for `false`) turns it off.
+
+```tsx
+<time data-cappa-mask="live">{now}</time>
+```
+
 ## Control per-story behaviour
 
 Story-specific parameters can override how Cappa captures each story. Define them in your story file
@@ -268,10 +309,11 @@ them (see [Wire up the Storybook addon](#wire-up-the-storybook-addon) for what C
 | --- | --- | --- |
 | `skip` | Skip capturing the story. | `false` |
 | `delay` | Wait (in ms) before taking the screenshot. Cappa emits a debug log before waiting when debug logs are enabled. | `null` (no delay) |
+| `wait` | Extra conditions to wait for, merged over the plugin's `wait`. See [Waiting for a story to settle](#waiting-for-a-story-to-settle). | Plugin `wait` |
 | `fullPage` | Capture the full page instead of the viewport. Inherits from global `screenshot.fullPage` in `cappa.config.ts` when not set. | `true` |
 | `crop` | Crop to what the story renders instead of the whole viewport: `true`, `false` or `{ padding }`. See [`screenshot.crop`](/configuration#screenshotcrop). | Plugin `crop`, then global `screenshot.crop` |
 | `scale` | `'css'` or `'device'` pixels. See [`screenshot.scale`](/configuration#screenshotscale). | Global `screenshot.scale` |
-| `mask` | Array of selectors to blur or hide in the screenshot. | `[]` |
+| `mask` | Array of selectors to blur or hide in the screenshot, on top of elements with a [`data-cappa-mask`](#masking-from-the-markup) attribute. | `[]` |
 | `omitBackground` | Capture the page with a transparent background. | `false` |
 | `viewport` | Override the viewport size for the story. | Playwright default |
 | `args` | Storybook args to render the story with, merged over `storybook.args` from `cappa.config.ts`. | `{}` |

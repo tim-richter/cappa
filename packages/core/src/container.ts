@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { readFile as fsReadFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -43,7 +43,7 @@ export type ExecResult = { stdout: string; stderr: string };
 export type Exec = (file: string, args: string[]) => Promise<ExecResult>;
 
 export type PlaywrightContainer = {
-  /** `ws://127.0.0.1:<port>/` — pass to `browserType.connect()`. */
+  /** `ws://127.0.0.1:<port>/<path>` — pass to `browserType.connect()`. */
   wsEndpoint: string;
   /** Container name, `cappa-playwright-v<version>-<hash>`. */
   name: string;
@@ -75,6 +75,7 @@ export type EnsureContainerOptions = Omit<
   exec?: Exec;
   readFile?: (file: string) => Promise<string>;
   probe?: (url: string) => Promise<boolean>;
+  readEndpointPath?: (url: string) => Promise<string | null>;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
 };
@@ -103,6 +104,21 @@ const defaultProbe = async (url: string): Promise<boolean> => {
     return response.ok && (await response.text()).includes("Running");
   } catch {
     return false;
+  }
+};
+
+/** The path `run-server` accepts connections on, as it reports it itself. */
+const defaultReadEndpointPath = async (url: string): Promise<string | null> => {
+  try {
+    const response = await fetch(new URL("json", url), {
+      signal: AbortSignal.timeout(2_000),
+    });
+    const { wsEndpointPath } = (await response.json()) as {
+      wsEndpointPath?: unknown;
+    };
+    return typeof wsEndpointPath === "string" ? wsEndpointPath : null;
+  } catch {
+    return null;
   }
 };
 
@@ -162,6 +178,18 @@ export const installedPlaywrightPackageDir = (): string | null => {
   } catch {
     return null;
   }
+};
+
+/**
+ * Whether `run-server` needs `--unsafe` to honour a client's launch arguments.
+ *
+ * Playwright 1.60 started dropping `launchOptions.args` (and `executablePath`,
+ * `ignoreDefaultArgs`, …) silently unless the server allows them. Earlier
+ * versions always forward them, and reject the flag as unknown.
+ */
+export const needsUnsafeFlag = (version: string): boolean => {
+  const [major = 0, minor = 0] = version.split(".").map(Number);
+  return major > 1 || (major === 1 && minor >= 60);
 };
 
 const safeVersion = (version: string) => version.replace(/[^\w.-]/g, "_");
@@ -290,7 +318,9 @@ export const containerImage = (image: string, version: string) =>
 
 /**
  * Deterministic per version, image and run arguments: changing any of them
- * starts a fresh container instead of reusing one with stale settings.
+ * starts a fresh container instead of reusing one with stale settings. The
+ * `unsafe` marker does the same for containers an older cappa started without
+ * the flag, which would ignore launch arguments.
  */
 export const containerName = (
   version: string,
@@ -299,7 +329,14 @@ export const containerName = (
   packageDir = "",
 ) => {
   const hash = createHash("sha256")
-    .update(JSON.stringify([image, runArgs, packageDir]))
+    .update(
+      JSON.stringify([
+        image,
+        runArgs,
+        packageDir,
+        ...(needsUnsafeFlag(version) ? ["unsafe"] : []),
+      ]),
+    )
     .digest("hex")
     .slice(0, 8);
   return `cappa-playwright-v${safeVersion(version)}-${hash}`;
@@ -332,6 +369,7 @@ export async function ensurePlaywrightContainer(
     exec = defaultExec,
     readFile = defaultReadFile,
     probe = defaultProbe,
+    readEndpointPath = defaultReadEndpointPath,
     sleep = defaultSleep,
     now = Date.now,
   } = options;
@@ -357,6 +395,7 @@ export async function ensurePlaywrightContainer(
     ? buildImageTag(version, build, await readDockerfile(build, readFile))
     : containerImage(options.image, version);
   const name = containerName(version, image, runArgs, packageDir);
+  const unsafe = needsUnsafeFlag(version);
 
   const state = async (): Promise<"running" | "stopped" | "absent"> => {
     try {
@@ -444,6 +483,14 @@ export async function ensurePlaywrightContainer(
         String(SERVER_PORT),
         "--host",
         "0.0.0.0",
+        // Without `--unsafe` the server drops launch arguments. With it, any
+        // client may run any executable in the container — and run-server
+        // checks no `Origin`, so that includes every web page open on this
+        // machine. The random path keeps them out; `/json` tells it to cappa,
+        // but not to another origin's scripts.
+        ...(unsafe
+          ? ["--unsafe", "--path", `/${randomBytes(16).toString("hex")}`]
+          : []),
       ]);
     } catch (error) {
       // Another cappa process won the race to create it — use theirs.
@@ -475,14 +522,20 @@ export async function ensurePlaywrightContainer(
       port = parsePort(output);
     }
 
-    if (port !== null && (await probe(`http://127.0.0.1:${port}/`))) {
-      return {
-        wsEndpoint: `ws://127.0.0.1:${port}/`,
-        name,
-        image,
-        reused,
-        stop,
-      };
+    const url = port === null ? null : `http://127.0.0.1:${port}/`;
+    if (url && (await probe(url))) {
+      // Asked for rather than remembered: a reused container, or one another
+      // process won the race to start, has a path this process never chose.
+      const endpointPath = unsafe ? await readEndpointPath(url) : "/";
+      if (endpointPath !== null) {
+        return {
+          wsEndpoint: `ws://127.0.0.1:${port}${endpointPath}`,
+          name,
+          image,
+          reused,
+          stop,
+        };
+      }
     }
 
     attempt++;

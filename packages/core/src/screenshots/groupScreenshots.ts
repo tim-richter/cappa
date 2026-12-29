@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { readEnvironment } from "../features/png/environment";
 import { readPixelRatio } from "../features/png/pixelRatio";
 import { readDiffMeta } from "../filesystem";
 import type { Screenshot } from "../types";
@@ -39,16 +40,21 @@ export const groupScreenshots = async (
 
     // Load the diff metadata sidecar (stats + interpretation) for changed
     // screenshots so it can be surfaced in the review UI and CLI.
-    const [diffMeta, actualPixelRatio, expectedPixelRatio] = await Promise.all([
-      diffScreenshot ? readDiffMeta(diffScreenshot) : undefined,
-      readPixelRatio(screenshot),
-      expectedScreenshot ? readPixelRatio(expectedScreenshot) : 1,
-    ]);
+    const category = buildCategory(expectedScreenshot, diffScreenshot);
+    const [diffMeta, actualPixelRatio, expectedPixelRatio, environments] =
+      await Promise.all([
+        diffScreenshot ? readDiffMeta(diffScreenshot) : undefined,
+        readPixelRatio(screenshot),
+        expectedScreenshot ? readPixelRatio(expectedScreenshot) : 1,
+        category === "changed" && expectedScreenshot
+          ? differingEnvironments(screenshot, expectedScreenshot)
+          : undefined,
+      ]);
 
     screenshotRepresentations.push({
       id: id,
       name: name,
-      category: buildCategory(expectedScreenshot, diffScreenshot),
+      category,
       expectedPath: expectedScreenshot
         ? path.relative(outputDir, expectedScreenshot)
         : undefined,
@@ -58,6 +64,7 @@ export const groupScreenshots = async (
       actualPath: path.relative(outputDir, screenshot),
       ...(diffMeta ? { diffMeta } : {}),
       ...pixelRatios(actualPixelRatio, expectedPixelRatio),
+      ...environments,
     } as Screenshot);
   }
 
@@ -94,6 +101,19 @@ const pixelRatios = (actual: number, expected: number) => ({
   ...(actual !== 1 ? { actualPixelRatio: actual } : {}),
   ...(expected !== 1 ? { expectedPixelRatio: expected } : {}),
 });
+
+/** Where the two were rendered, when both say and it was not the same place. */
+const differingEnvironments = async (actual: string, expected: string) => {
+  const [actualEnvironment, expectedEnvironment] = await Promise.all([
+    readEnvironment(actual),
+    readEnvironment(expected),
+  ]);
+  return actualEnvironment &&
+    expectedEnvironment &&
+    actualEnvironment !== expectedEnvironment
+    ? { actualEnvironment, expectedEnvironment }
+    : undefined;
+};
 
 const buildCategory = (
   expectedScreenshot: string | undefined,

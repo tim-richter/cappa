@@ -30,6 +30,14 @@ import {
   measureContentClip,
   resolveCrop,
 } from "./crop";
+import {
+  DEFAULT_DETERMINISTIC_SEED,
+  DEFAULT_DETERMINISTIC_TIME,
+  type DeterministicOptions,
+  type DeterministicSetting,
+  type ResolvedDeterministic,
+  resolveDeterministic,
+} from "./deterministic";
 import { LocalEngine, type LocalEngineOptions } from "./engine/LocalEngine";
 import { RunStore, type RunStoreOptions } from "./engine/RunStore";
 import {
@@ -81,6 +89,7 @@ import {
   DEFAULT_CONTAINER_IMAGE,
   type PlaywrightProviderOptions,
   playwright,
+  RENDER_HARDENING_ARGS,
   type ResolvedBrowserConfig,
   type ResolvedContainerBuild,
   type ResolvedContainerOptions,
@@ -176,6 +185,13 @@ import type {
 
 export * from "./agent";
 export {
+  describeEnvironment,
+  describeEnvironmentMismatch,
+  ENVIRONMENT_KEY,
+  readEnvironment,
+  withEnvironment,
+} from "./features/png/environment";
+export {
   describePixelRatioMismatch,
   PIXEL_RATIO_KEY,
   type PixelRatioPair,
@@ -215,9 +231,13 @@ export {
   DEFAULT_CONTAINER_IMAGE,
   DEFAULT_CROP_PADDING,
   DEFAULT_DEBOUNCE_MS,
+  DEFAULT_DETERMINISTIC_SEED,
+  DEFAULT_DETERMINISTIC_TIME,
   DEFAULT_IGNORED_DIRS,
   DEFAULT_MAX_TASKS,
   type DeletedScreenshot,
+  type DeterministicOptions,
+  type DeterministicSetting,
   type DiffConfig,
   type DiffConfigGMSD,
   type DiffMetadata,
@@ -264,9 +284,11 @@ export {
   type PluginWatch,
   type PluginWatchResolve,
   playwright,
+  RENDER_HARDENING_ARGS,
   type ResolvedBrowserConfig,
   type ResolvedContainerBuild,
   type ResolvedContainerOptions,
+  type ResolvedDeterministic,
   type RunDetail,
   type RunEvent,
   type RunEventListener,
@@ -287,6 +309,7 @@ export {
   resolveBrowserConfig,
   resolveContainerOptions,
   resolveCrop,
+  resolveDeterministic,
   type Screenshot,
   type ScreenshotBucket,
   type ScreenshotCaptureDetails,
