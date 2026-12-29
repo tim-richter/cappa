@@ -70,11 +70,7 @@ export class PNG {
       return new PNG(width, height, Buffer.from(this.data_));
     }
 
-    const data = Buffer.alloc(width * height * 4);
-    const pixel = Buffer.from(fill);
-    for (let offset = 0; offset < data.length; offset += 4) {
-      pixel.copy(data, offset);
-    }
+    const data = Buffer.alloc(width * height * 4, Buffer.from(fill));
 
     const rowBytes = this.width_ * 4;
     for (let y = 0; y < this.height_; y++) {

@@ -3,13 +3,13 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
-  type BlazeDiffOptions,
-  type BlazeDiffResult,
-  compare as blazediffCompare,
+  diff as blazediff,
+  type NativeDiffOptions,
+  type NativeInput,
 } from "@blazediff/core-native";
 import { type InterpretResult, interpret } from "@blazediff/interpret-native";
 import { getLogger } from "@cappa/logger";
-import { writeCommonCanvas } from "../features/png/canvas";
+import { type CommonCanvas, padToCommonCanvas } from "../features/png/canvas";
 import { PNG } from "../features/png/png";
 import {
   injectTextMetadata,
@@ -17,10 +17,6 @@ import {
   readIhdrDimensions,
 } from "../features/png/util";
 import type { DiffConfig } from "../types";
-
-/** Pixel diff options: Cappa `DiffConfig` plus optional native-only output tuning. */
-export type CompareOptions = DiffConfig &
-  Partial<Pick<BlazeDiffOptions, "diffMask" | "compression" | "quality">>;
 
 export interface CompareResult {
   numDiffPixels: number;
@@ -47,47 +43,17 @@ export interface CompareResult {
   interpretation?: InterpretResult; // Structured diff analysis (when `interpret` is enabled)
 }
 
-type TempState = { tempRoot?: string };
-
-async function ensureTempRoot(state: TempState): Promise<string> {
-  if (!state.tempRoot) {
-    state.tempRoot = await fsp.mkdtemp(path.join(os.tmpdir(), "cappa-pxl-"));
-  }
-  return state.tempRoot;
-}
-
 function assertPngSignature(buffer: Buffer): void {
   if (!isValidPngSignature(buffer)) {
     throw new Error("Invalid PNG buffer: missing PNG signature");
   }
 }
 
-async function byteLength(source: string | Buffer): Promise<number> {
-  return typeof source === "string"
-    ? (await fsp.stat(source)).size
-    : source.length;
-}
+async function readImage(source: string | Buffer): Promise<Buffer> {
+  if (typeof source === "string") return fsp.readFile(source);
 
-/** Whether both images are the same bytes. Files are only read when their sizes match. */
-async function haveSameBytes(
-  image1: string | Buffer,
-  image2: string | Buffer,
-): Promise<boolean> {
-  const [length1, length2] = await Promise.all([
-    byteLength(image1),
-    byteLength(image2),
-  ]);
-  if (length1 !== length2) return false;
-
-  const [bytes1, bytes2] = await Promise.all(
-    [image1, image2].map((source) =>
-      typeof source === "string" ? fsp.readFile(source) : source,
-    ),
-  );
-  if (!bytes1 || !bytes2?.equals(bytes1)) return false;
-
-  assertPngSignature(bytes1);
-  return true;
+  assertPngSignature(source);
+  return source;
 }
 
 function matchResult(totalPixels: number): CompareResult {
@@ -99,24 +65,6 @@ function matchResult(totalPixels: number): CompareResult {
     passed: true,
     differentSizes: false,
   };
-}
-
-async function resolveInputPath(
-  source: string | Buffer,
-  fileName: string,
-  state: TempState,
-): Promise<string> {
-  if (typeof source === "string") {
-    await fsp.access(source, fs.constants.R_OK);
-    return path.resolve(source);
-  }
-
-  assertPngSignature(source);
-
-  const root = await ensureTempRoot(state);
-  const dest = path.join(root, fileName);
-  await fsp.writeFile(dest, source);
-  return dest;
 }
 
 /**
@@ -134,24 +82,66 @@ export const toNativeAntialiasing = (
  * full-page screenshot tens of megabytes. Level 1 is about 100x smaller in
  * practice and no slower overall, since there is far less to write and read.
  */
-const DEFAULT_DIFF_COMPRESSION = 1;
+const DIFF_COMPRESSION = 1;
 
-function toNativeOptions(config: DiffConfig): BlazeDiffOptions {
-  const extra = config as CompareOptions;
-  const out: BlazeDiffOptions = {
-    threshold: extra.threshold,
-    antialiasing: toNativeAntialiasing(extra),
-    compression: extra.compression ?? DEFAULT_DIFF_COMPRESSION,
-  };
+type DiffRun = {
+  numDiffPixels: number;
+  percentDifference: number;
+  /** The diff image — only when asked for and the images differ. */
+  diffBuffer?: Buffer;
+};
 
-  if (extra.diffMask !== undefined) {
-    out.diffMask = extra.diffMask;
+/** Run blazediff on two images of the same size. */
+async function runDiff(
+  expected: NativeInput,
+  actual: NativeInput,
+  withDiff: boolean,
+  options: DiffConfig,
+): Promise<DiffRun> {
+  // The diff goes through a file rather than memory: blazediff draws and
+  // encodes a file only when the images differ, so a passing screenshot costs
+  // no more than a count.
+  const outputDir = withDiff
+    ? await fsp.mkdtemp(path.join(os.tmpdir(), "cappa-pxl-"))
+    : undefined;
+
+  try {
+    const nativeOptions: NativeDiffOptions = {
+      threshold: options.threshold,
+      antialiasing: toNativeAntialiasing(options),
+    };
+    const outputPath = outputDir && path.join(outputDir, "diff.png");
+    if (outputPath) {
+      nativeOptions.output = {
+        path: outputPath,
+        compression: DIFF_COMPRESSION,
+      };
+    }
+
+    const result = await blazediff(expected, actual, nativeOptions);
+    if (result.kind === "io-error") throw new Error(result.message);
+    if (result.kind === "dimension-mismatch") {
+      throw new Error("Images have different sizes");
+    }
+
+    return {
+      numDiffPixels: result.count,
+      percentDifference: result.percentage,
+      diffBuffer:
+        outputPath && !result.identical
+          ? injectTextMetadata(
+              await fsp.readFile(outputPath),
+              diffMetadataFor(options),
+            )
+          : undefined,
+    };
+  } finally {
+    if (outputDir) {
+      await fsp.rm(outputDir, { recursive: true, force: true }).catch(() => {
+        // ignore cleanup errors
+      });
+    }
   }
-  if (extra.quality !== undefined) {
-    out.quality = extra.quality;
-  }
-
-  return out;
 }
 
 /**
@@ -169,113 +159,58 @@ export async function compareImages(
   withDiff: boolean = false,
   options: DiffConfig = {},
 ): Promise<CompareResult> {
-  if (
-    (options.fastBufferCheck ?? true) &&
-    (await haveSameBytes(image1, image2))
-  ) {
-    const { width, height } = await readIhdrDimensions(image1);
+  const [expected, actual] = await Promise.all([
+    readImage(image1),
+    readImage(image2),
+  ]);
+
+  if ((options.fastBufferCheck ?? true) && expected.equals(actual)) {
+    assertPngSignature(expected);
+    const { width, height } = await readIhdrDimensions(expected);
     return matchResult(width * height);
   }
 
-  const state: TempState = {};
-  let diffPath: string | undefined;
-
+  let differentSizes = false;
   try {
-    const p1 = await resolveInputPath(image1, "expected.png", state);
-    const p2 = await resolveInputPath(image2, "actual.png", state);
+    const [expectedSize, actualSize] = await Promise.all([
+      readIhdrDimensions(expected),
+      readIhdrDimensions(actual),
+    ]);
+    differentSizes =
+      expectedSize.width !== actualSize.width ||
+      expectedSize.height !== actualSize.height;
 
-    if (withDiff) {
-      const root = await ensureTempRoot(state);
-      diffPath = path.join(root, "diff.png");
+    if (differentSizes) {
+      return await compareOnCommonCanvas(expected, actual, withDiff, options);
     }
 
-    const wantInterpret = !!(options as CompareOptions).interpret && withDiff;
-
-    let nativeResult: BlazeDiffResult;
-
-    try {
-      // Never pass `interpret` to `compare` — the native binding skips writing
-      // the diff image when interpret mode is on.  Interpretation is fetched in
-      // a separate call below when needed.
-      nativeResult = await blazediffCompare(
-        p1,
-        p2,
-        withDiff ? diffPath : undefined,
-        toNativeOptions(options),
-      );
-    } catch (error) {
-      getLogger().error((error as Error).message || "Unknown error");
-
-      return {
-        numDiffPixels: 0,
-        totalPixels: 0,
-        percentDifference: 0,
-        passed: false,
-        differentSizes: false,
-        error: (error as Error).message || "Unknown error",
-      };
-    }
-
-    if (nativeResult.match === false) {
-      if (nativeResult.reason === "file-not-exists") {
-        throw new Error(`File not found: ${nativeResult.file}`);
-      }
-
-      if (nativeResult.reason === "layout-diff") {
-        return await compareOnCommonCanvas(p1, p2, withDiff, options, state);
-      }
-    }
-
-    const { width, height } = await readIhdrDimensions(p1);
-    const totalPixels = width * height;
-
-    if (nativeResult.match) {
-      return matchResult(totalPixels);
-    }
-
-    const diffBuffer =
-      withDiff && diffPath ? await readDiffImage(diffPath, options) : undefined;
-
-    const numDiffPixels = nativeResult.diffCount;
-    const percentDifference = nativeResult.diffPercentage;
-
-    const interpretation = wantInterpret
-      ? await interpretBestEffort(p1, p2, options)
-      : undefined;
+    const totalPixels = expectedSize.width * expectedSize.height;
+    const run = await runDiff(expected, actual, withDiff, options);
+    if (run.numDiffPixels === 0) return matchResult(totalPixels);
 
     return {
-      numDiffPixels,
+      ...run,
       totalPixels,
-      percentDifference,
-      diffBuffer,
-      passed: isPassed(percentDifference, numDiffPixels, options),
+      passed: isPassed(run.percentDifference, run.numDiffPixels, options),
       differentSizes: false,
-      interpretation,
+      interpretation:
+        options.interpret && withDiff
+          ? await interpretBestEffort(expected, actual, options)
+          : undefined,
     };
-  } finally {
-    if (state.tempRoot) {
-      await fsp
-        .rm(state.tempRoot, { recursive: true, force: true })
-        .catch(() => {
-          // ignore cleanup errors
-        });
-    }
-  }
-}
+  } catch (error) {
+    const message = (error as Error).message || "Unknown error";
+    getLogger().error(message);
 
-async function readDiffImage(
-  diffPath: string,
-  options: DiffConfig,
-): Promise<Buffer | undefined> {
-  let rawDiff: Buffer;
-  try {
-    rawDiff = await fsp.readFile(diffPath);
-  } catch {
-    // blazediff writes no diff image when the images match
-    return undefined;
+    return {
+      numDiffPixels: 0,
+      totalPixels: 0,
+      percentDifference: 0,
+      passed: false,
+      differentSizes,
+      error: message,
+    };
   }
-
-  return injectTextMetadata(rawDiff, diffMetadataFor(options));
 }
 
 function diffMetadataFor(options: DiffConfig): Record<string, string> {
@@ -296,11 +231,11 @@ function diffMetadataFor(options: DiffConfig): Record<string, string> {
  * the same spirit — the image faded out, with the area only one of the two
  * images covers tinted — rather than leave the reviewer a placeholder.
  */
-async function renderSizeOnlyDiff(
-  paddedActualPath: string,
-  dimensions: NonNullable<CompareResult["dimensions"]>,
-): Promise<PNG> {
-  const image = await PNG.load(paddedActualPath);
+function renderSizeOnlyDiff(
+  paddedActual: PNG,
+  dimensions: CommonCanvas["dimensions"],
+): PNG {
+  const image = PNG.create(paddedActual.width, paddedActual.height);
   const sharedWidth = Math.min(
     dimensions.expected.width,
     dimensions.actual.width,
@@ -310,15 +245,16 @@ async function renderSizeOnlyDiff(
     dimensions.actual.height,
   );
 
+  const source = paddedActual.data;
   const data = image.data;
   for (let y = 0; y < image.height; y++) {
     for (let x = 0; x < image.width; x++) {
       const i = (y * image.width + x) * 4;
       const gray =
-        0.299 * (data[i] ?? 0) +
-        0.587 * (data[i + 1] ?? 0) +
-        0.114 * (data[i + 2] ?? 0);
-      const faded = 255 + ((gray - 255) * 0.1 * (data[i + 3] ?? 0)) / 255;
+        0.299 * (source[i] ?? 0) +
+        0.587 * (source[i + 1] ?? 0) +
+        0.114 * (source[i + 2] ?? 0);
+      const faded = 255 + ((gray - 255) * 0.1 * (source[i + 3] ?? 0)) / 255;
       const outside = x >= sharedWidth || y >= sharedHeight;
       data[i] = outside ? 255 : faded;
       data[i + 1] = outside ? faded * 0.75 : faded;
@@ -331,12 +267,12 @@ async function renderSizeOnlyDiff(
 }
 
 async function interpretBestEffort(
-  expectedPath: string,
-  actualPath: string,
+  expected: Buffer,
+  actual: Buffer,
   options: DiffConfig,
 ): Promise<InterpretResult | undefined> {
   try {
-    return await interpret(expectedPath, actualPath, undefined, {
+    return await interpret(expected, actual, undefined, {
       source: "pixel",
       threshold: options.threshold,
       antialiasing: toNativeAntialiasing(options),
@@ -350,7 +286,7 @@ async function interpretBestEffort(
 /**
  * Compare two images of different sizes on a shared canvas.
  *
- * blazediff refuses a size mismatch outright (`layout-diff`), which used to
+ * blazediff refuses a size mismatch outright (`dimension-mismatch`), which used to
  * leave a changed screenshot with no pixel count, no diff image and no
  * regions — exactly the screenshots where something grew or shrank and a
  * reviewer most needs to see where. Padding both to the larger width and
@@ -359,70 +295,34 @@ async function interpretBestEffort(
  * top-left of either image.
  */
 async function compareOnCommonCanvas(
-  expectedPath: string,
-  actualPath: string,
+  expectedImage: Buffer,
+  actualImage: Buffer,
   withDiff: boolean,
   options: DiffConfig,
-  state: TempState,
 ): Promise<CompareResult> {
-  const root = await ensureTempRoot(state);
-  const canvas = await writeCommonCanvas(expectedPath, actualPath, root);
-  const { dimensions, width, height } = canvas;
-  const paddedExpected = canvas.expectedPath;
-  const paddedActual = canvas.actualPath;
-  const diffPath = withDiff ? path.join(root, "diff-canvas.png") : undefined;
+  const { expected, actual, width, height, dimensions } = padToCommonCanvas(
+    ...(await Promise.all([PNG.load(expectedImage), PNG.load(actualImage)])),
+  );
 
-  let nativeResult: BlazeDiffResult;
-  try {
-    nativeResult = await blazediffCompare(
-      paddedExpected,
-      paddedActual,
-      diffPath,
-      toNativeOptions(options),
+  const run = await runDiff(expected, actual, withDiff, options);
+  const matched = run.numDiffPixels === 0;
+
+  let interpretation: InterpretResult | undefined;
+  if (matched && withDiff) {
+    const image = renderSizeOnlyDiff(actual, dimensions);
+    image.replaceMetadata(diffMetadataFor(options));
+    run.diffBuffer = await image.toBuffer();
+  } else if (options.interpret && withDiff) {
+    // interpret only reads encoded images.
+    interpretation = await interpretBestEffort(
+      ...(await Promise.all([expected.toBuffer(), actual.toBuffer()])),
+      options,
     );
-  } catch (error) {
-    const message = (error as Error).message || "Unknown error";
-    getLogger().error(message);
-    return {
-      numDiffPixels: 0,
-      totalPixels: 0,
-      percentDifference: 0,
-      passed: false,
-      differentSizes: true,
-      dimensions,
-      error: message,
-    };
   }
-
-  const matched = nativeResult.match;
-  const numDiffPixels =
-    "diffCount" in nativeResult ? nativeResult.diffCount : 0;
-  const percentDifference =
-    "diffPercentage" in nativeResult ? nativeResult.diffPercentage : 0;
-
-  let diffBuffer: Buffer | undefined;
-  if (withDiff && diffPath) {
-    if (matched) {
-      const image = await renderSizeOnlyDiff(canvas.actualPath, dimensions);
-      diffBuffer = injectTextMetadata(
-        await image.toBuffer(),
-        diffMetadataFor(options),
-      );
-    } else {
-      diffBuffer = await readDiffImage(diffPath, options);
-    }
-  }
-
-  const interpretation =
-    !matched && (options as CompareOptions).interpret && withDiff
-      ? await interpretBestEffort(paddedExpected, paddedActual, options)
-      : undefined;
 
   return {
-    numDiffPixels,
+    ...run,
     totalPixels: width * height,
-    percentDifference,
-    diffBuffer,
     passed: false,
     differentSizes: true,
     dimensions,
