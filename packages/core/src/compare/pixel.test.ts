@@ -1,7 +1,16 @@
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { compare as blazediffCompare } from "@blazediff/core-native";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { PNG as CappaPNG } from "../features/png/png";
 import {
   type CompareOptions,
@@ -10,6 +19,13 @@ import {
   imagesMatch,
   saveDiffImage,
 } from "./pixel";
+
+// The real comparison, wrapped so tests can tell whether it ran.
+vi.mock("@blazediff/core-native", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("@blazediff/core-native")>();
+  return { ...original, compare: vi.fn(original.compare) };
+});
 
 // Test utilities
 async function createSolidColorPNG(
@@ -564,6 +580,83 @@ describe("compare", () => {
       expect(removed.interpretation?.regions.map((r) => r.changeType)).toEqual([
         "deletion",
       ]);
+    });
+  });
+
+  describe("fastBufferCheck", () => {
+    let png: Buffer;
+    let baselinePath: string;
+    let copyPath: string;
+
+    beforeAll(async () => {
+      png = await createGradientPNG(40, 30);
+      baselinePath = path.join(testDir, "fast-baseline.png");
+      copyPath = path.join(testDir, "fast-copy.png");
+      await fsp.writeFile(baselinePath, png);
+      await fsp.writeFile(copyPath, png);
+    });
+
+    beforeEach(() => {
+      vi.mocked(blazediffCompare).mockClear();
+    });
+
+    it.each([
+      ["two buffers", () => [png, Buffer.from(png)] as const],
+      ["two paths", () => [baselinePath, copyPath] as const],
+      ["a path and a buffer", () => [baselinePath, png] as const],
+    ])(
+      "passes byte-identical %s without comparing pixels",
+      async (_, images) => {
+        const [expected, actual] = images();
+
+        const result = await compareImages(expected, actual, true, {
+          fastBufferCheck: true,
+        });
+
+        expect(blazediffCompare).not.toHaveBeenCalled();
+        expect(result).toEqual({
+          numDiffPixels: 0,
+          totalPixels: 40 * 30,
+          percentDifference: 0,
+          diffBuffer: undefined,
+          passed: true,
+          differentSizes: false,
+        });
+      },
+    );
+
+    it("is on by default", async () => {
+      expect(await imagesMatch(baselinePath, copyPath)).toBe(true);
+      expect(blazediffCompare).not.toHaveBeenCalled();
+    });
+
+    it("compares pixels when turned off", async () => {
+      const result = await compareImages(png, png, false, {
+        fastBufferCheck: false,
+      });
+
+      expect(blazediffCompare).toHaveBeenCalledOnce();
+      expect(result.passed).toBe(true);
+    });
+
+    it("compares pixels when same-length files differ in content", async () => {
+      const changed = Buffer.from(png);
+      changed.writeUInt8(
+        changed.readUInt8(changed.length - 1) ^ 1,
+        changed.length - 1,
+      );
+
+      await compareImages(png, changed);
+
+      expect(blazediffCompare).toHaveBeenCalledOnce();
+    });
+
+    it("still rejects identical buffers that are not PNGs", async () => {
+      const invalid = Buffer.from("not a png");
+
+      await expect(compareImages(invalid, invalid)).rejects.toThrow(
+        "Invalid PNG buffer: missing PNG signature",
+      );
     });
   });
 

@@ -242,8 +242,9 @@ fonts and other UI elements.
 - **type**: `boolean`
 - **default**: `true`
 
-Whether to use a fast buffer comparison for identical images. This is a performance optimization that
-skips the slower image comparison algorithm.
+Whether to use a fast buffer comparison for identical images. A screenshot that is byte-for-byte the
+same as its baseline passes right away, without the slower image comparison. The result is the same
+either way; only the time it takes changes.
 
 ### diff.maxDiffPixels
 
