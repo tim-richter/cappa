@@ -3,6 +3,29 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getPixelRatios } from "../pixelRatio";
 import { CssSizedImage, InspectableImage } from "./Inspect";
 
+const KEYBOARD_STEP = 5;
+
+const clampPosition = (position: number) =>
+  Math.max(0, Math.min(100, position));
+
+/** The position a key moves the divider to, or null for any other key. */
+const positionForKey = (key: string, current: number): number | null => {
+  switch (key) {
+    case "ArrowRight":
+    case "ArrowUp":
+      return clampPosition(current + KEYBOARD_STEP);
+    case "ArrowLeft":
+    case "ArrowDown":
+      return clampPosition(current - KEYBOARD_STEP);
+    case "Home":
+      return 0;
+    case "End":
+      return 100;
+    default:
+      return null;
+  }
+};
+
 interface SplitProps {
   screenshot: ChangedScreenshot;
 }
@@ -24,8 +47,7 @@ export const Split = ({ screenshot }: SplitProps) => {
 
       const rect = containerRef.current.getBoundingClientRect();
       const x = e.clientX - rect.left;
-      const percentage = Math.max(0, Math.min(100, (x / rect.width) * 100));
-      setSplitPosition(percentage);
+      setSplitPosition(clampPosition((x / rect.width) * 100));
     },
     [isDragging],
   );
@@ -33,6 +55,17 @@ export const Split = ({ screenshot }: SplitProps) => {
   const handleMouseUp = useCallback(() => {
     setIsDragging(false);
   }, []);
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    const position = positionForKey(e.key, splitPosition);
+    if (position === null) return;
+
+    // Also tells the viewer's own arrow-key navigation the key is taken.
+    e.preventDefault();
+    setSplitPosition(position);
+  };
 
   // Add global mouse event listeners when dragging
   useEffect(() => {
@@ -90,7 +123,12 @@ export const Split = ({ screenshot }: SplitProps) => {
                 className="absolute top-0 bottom-0 w-8 cursor-col-resize z-10 border-0 p-0 -translate-x-1/2"
                 style={{ left: `${splitPosition}%` }}
                 onMouseDown={handleMouseDown}
-                aria-label="Drag to adjust split position"
+                onKeyDown={handleKeyDown}
+                role="slider"
+                aria-label="Split position"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(splitPosition)}
                 type="button"
               >
                 {/* Visual line */}
