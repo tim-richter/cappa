@@ -1,9 +1,10 @@
 import { delay, HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { Screenshot } from "@/pages/Screenshot";
 import { server } from "../../test/setup";
 import { renderPageWithRoute } from "../../test/utils";
+import { VIEW_MODE_STORAGE_KEY } from "./viewMode";
 
 /**
  * Approving a single screenshot went through `PATCH /api/screenshots/:id`,
@@ -356,6 +357,49 @@ describe("approving a deleted screenshot", () => {
       0,
     );
   });
+});
+
+/**
+ * The arrow keys walk screenshots from anywhere on the page, and they also move
+ * a focused slider. Doing both would take the user off the screenshot they are
+ * comparing.
+ */
+describe("arrow keys on a focused slider", () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  it.each(["split", "overlay"])(
+    "move the %s slider without leaving the screenshot",
+    async (viewMode) => {
+      localStorage.setItem(VIEW_MODE_STORAGE_KEY, viewMode);
+      const screen = await renderPageWithRoute(
+        "/screenshots/:id",
+        "/screenshots/3",
+        <Screenshot />,
+      );
+      const heading = screen.getByRole("heading", { level: 1 });
+      await expect.element(heading).toHaveTextContent("3");
+      // Without somewhere to go, staying put would prove nothing.
+      await expect
+        .element(screen.getByRole("link", { name: /next/i }))
+        .toBeVisible();
+
+      const slider = screen.getByRole("slider");
+      const before = slider.element().getAttribute("aria-valuenow");
+      (slider.element() as HTMLElement).focus();
+      await userEvent.keyboard("{ArrowRight}");
+
+      await expect
+        .poll(() => slider.query()?.getAttribute("aria-valuenow"))
+        .not.toBe(before);
+      await expect.element(heading).toHaveTextContent("3");
+
+      // Focus elsewhere, and the same key navigates again.
+      (slider.element() as HTMLElement).blur();
+      await userEvent.keyboard("{ArrowRight}");
+      await expect.element(heading).not.toHaveTextContent("3");
+    },
+  );
 });
 
 describe("agent review", () => {
