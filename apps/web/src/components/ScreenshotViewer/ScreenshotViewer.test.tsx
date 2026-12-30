@@ -441,7 +441,7 @@ describe("inspecting a region", () => {
     const screen = await openDetail();
     await userEvent.click(screen.getByRole("button", { name: "Inspect" }));
     await userEvent.fill(screen.getByRole("textbox", { name: "x" }), "378");
-    screen.unmount();
+    await screen.unmount();
 
     // The coordinates come from somewhere else — a CI report, a bug report —
     // and are usually hunted for across several screenshots.
@@ -449,5 +449,28 @@ describe("inspecting a region", () => {
     await expect
       .element(next.getByRole("textbox", { name: "x" }))
       .toHaveValue("378");
+  });
+});
+
+/**
+ * WCAG 4.1.2 Name, Role, Value. Both controls in the review header hold only
+ * an icon: Back had no label at all, and Approve is wrapped in a Radix
+ * Tooltip, which only contributes a description (`aria-describedby`), not a
+ * name. Screen readers announced both as an anonymous "button".
+ */
+describe("review header accessible names", () => {
+  it("names the icon-only Back and Approve buttons", async () => {
+    const screen = await renderPageWithRoute(
+      "/screenshots/:id",
+      "/screenshots/1",
+      <Screenshot />,
+    );
+
+    await expect
+      .element(screen.getByRole("button", { name: "Back" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Approve screenshot" }))
+      .toBeVisible();
   });
 });
