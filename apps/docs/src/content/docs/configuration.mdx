@@ -299,10 +299,18 @@ The following options apply when `diff.type` is `"gmsd"`.
 ### diff.maxScore
 
 - **type**: `number`
-- **default**: `0.1`
+- **default**: `0.05`
 
 The highest score that still passes. `0` means no difference, and the score goes up the more the image as
 a whole differs, rarely above `0.35`. Lower is stricter.
+
+Two kinds of change score close to `0`, whatever limit you set:
+
+- **Colour.** The score compares edges, so a blue button that turns red with the same brightness passes.
+- **Small changes in a large image.** One different letter on an otherwise empty 1920×1080 page passes.
+  [`screenshot.crop`](#screenshotcrop) helps, as the change is then a larger part of the image.
+
+Use `"pixel"` where those have to be caught.
 
 ### diff.downsample
 

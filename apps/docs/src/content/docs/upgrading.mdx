@@ -74,6 +74,9 @@ Run `cappa capture`, then go through what changed with `cappa review`. These cha
 | Variants of stories with a play function | Cappa now waits for it to finish before each variant too. |
 | Stories with clashing names, such as "With Icon" and "WithIcon", or names without Latin letters or digits | They are now named by their story id, so they show up as new and the old names as deleted. Approving removes the old baselines. |
 
+With `diff.type: 'gmsd'`, the default limit is now `0.05` instead of `0.1`, so smaller changes fail. Set
+`maxScore: 0.1` to keep the old one.
+
 Differences in anti-aliasing no longer count, unless you set `diff.includeAA: true`. That option did the
 opposite of what it said. If you raised `maxDiffPixels` or `maxDiffPercentage` to get past such
 differences, try lowering them again.

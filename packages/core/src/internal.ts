@@ -6,7 +6,11 @@ import type {
   ChangeRegion,
   InterpretResult,
 } from "@blazediff/interpret-native";
-import { compareImagesGMSD, imagesMatchGMSD } from "./compare/gmsd";
+import {
+  compareImagesGMSD,
+  DEFAULT_GMSD_MAX_SCORE,
+  imagesMatchGMSD,
+} from "./compare/gmsd";
 import { compareImages, imagesMatch } from "./compare/pixel";
 import { defineConfig } from "./config";
 import {
@@ -242,6 +246,7 @@ export {
   DEFAULT_DEBOUNCE_MS,
   DEFAULT_DETERMINISTIC_SEED,
   DEFAULT_DETERMINISTIC_TIME,
+  DEFAULT_GMSD_MAX_SCORE,
   DEFAULT_IGNORED_DIRS,
   DEFAULT_MAX_TASKS,
   type DeletedScreenshot,

@@ -5,6 +5,9 @@ import { padToCommonCanvas } from "../features/png/canvas";
 import { PNG } from "../features/png/png";
 import type { DiffConfigGMSD } from "../types";
 
+/** The highest score that passes, unless `maxScore` says otherwise. */
+export const DEFAULT_GMSD_MAX_SCORE = 0.05;
+
 export type CompareOptions = Pick<GmsdOptions, "downsample" | "c">;
 
 export interface CompareResult {
@@ -78,7 +81,7 @@ export async function compareImagesGMSD(
     return {
       gmsd: score,
       diffBuffer,
-      passed: score <= (options.maxScore ?? 0.1),
+      passed: score <= (options.maxScore ?? DEFAULT_GMSD_MAX_SCORE),
     };
   } catch (error) {
     getLogger().error((error as Error).message || "Unknown error");

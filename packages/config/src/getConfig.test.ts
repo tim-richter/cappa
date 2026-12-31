@@ -516,3 +516,12 @@ test("rejects more than one browser instance", async () => {
     }),
   ).rejects.toThrow(/exactly one entry/);
 });
+
+test("gives gmsd a default limit", async () => {
+  const { diff } = await getConfig({
+    config: defineConfig({ diff: { type: "gmsd" } }),
+    filepath: "./cappa.config.ts",
+  });
+
+  expect(diff).toMatchObject({ type: "gmsd", maxScore: 0.05 });
+});

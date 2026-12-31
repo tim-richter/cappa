@@ -13,6 +13,7 @@ import {
 } from "playwright-core";
 import {
   compareImagesGMSD,
+  DEFAULT_GMSD_MAX_SCORE,
   type CompareResult as GMSDCompareResult,
 } from "./compare/gmsd";
 import {
@@ -100,7 +101,7 @@ const GMSD_THRESHOLD_RENAMED =
 
 const defaultGMSDDiffConfig: DiffOptionsGMSD = {
   type: "gmsd",
-  maxScore: 0.1,
+  maxScore: DEFAULT_GMSD_MAX_SCORE,
   downsample: 0,
   c: 170,
 };

@@ -1,6 +1,7 @@
 import path from "node:path";
 import {
   type ConfigEnv,
+  DEFAULT_GMSD_MAX_SCORE,
   type ResolvedBrowserConfig,
   type ResolvedDeterministic,
   type ResolvedWebServerConfig,
@@ -103,7 +104,7 @@ export async function getConfig(
 
     return {
       type: "gmsd",
-      maxScore: userConfig.diff.maxScore ?? 0.1,
+      maxScore: userConfig.diff.maxScore ?? DEFAULT_GMSD_MAX_SCORE,
       downsample: userConfig.diff.downsample ?? 0,
       c: userConfig.diff.c ?? 170,
     };
