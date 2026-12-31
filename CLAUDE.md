@@ -56,6 +56,7 @@ The foundational library. Core exports:
 - `RENDER_HARDENING_ARGS` / `resolveLaunchOptions` — Chromium switches added to every launch unless `playwright({ hardenRendering: false })`
 - `playwright` / `resolveBrowserConfig` — the `browser.provider` factory and its defaults/validation (`src/playwright.ts`, also the `@cappa/core/playwright` subpath)
 - `ensurePlaywrightContainer` / `removePlaywrightContainers` — `playwright({ container })` (`src/container.ts`): starts or reuses the official Playwright image through a configurable container CLI (docker/podman/nerdctl), mounting the host's `playwright-core` as the server so versions always match. `container.build` builds the image from a Dockerfile first (`buildPlaywrightImage`, rebuilt only when its tag's hash changes); `readyTimeout` starts once the image exists. The server runs with `--unsafe` on Playwright ≥ 1.60, which otherwise drops launch args; the random `--path` that goes with it is a security measure, as `run-server` checks no `Origin`
+- `matchFilter` — the one matcher behind every `--filter` (`src/filter.ts`): exact key, else glob, else substring, ignoring case. `capture` matches task ids, `approve` screenshot names and task ids
 - All public types (`UserConfig`, `Plugin`, `PluginDef`, `Screenshot`, etc.)
 
 Build output: `dist/index.mjs` (ESM) and `dist/index.cjs` (CJS). Peer dep: `playwright-core ^1.55`.
@@ -66,7 +67,7 @@ The published CLI binary (`cappa`). Commands:
 - `capture --ci` — CI mode; also fires `onFail` callback after capture
 - `capture --json` — one JSON summary on stdout (`errors` = broken tasks, `results` = screenshots that differ); logs muted, warnings/errors on stderr
 - `review` — opens the review UI (starts `@cappa/server`)
-- `approve [--filter <name>]` — promotes `actual/` screenshots to `expected/`
+- `approve [--filter <pattern...>]` — promotes `actual/` screenshots to `expected/`; `capture` takes the same filter, and both exit 1 when nothing matches
 - `status` — shows diff summary
 - `agent check|judge|approve|init` — visual review for coding agents: judgment requests with region crops for every change, exact-name approval, skill install for Claude Code / Agent Skills / OpenCode (sources in `packages/cli/integrations/`; `{{cappa}}` is replaced with the project's runner at install)
 - `browser build [--cli <cli>]` — force-rebuilds the `container.build` image, then removes containers running it
@@ -130,7 +131,7 @@ import { cappaPluginStorybook } from '@cappa/plugin-storybook';
 
 export default defineConfig({
   outputDir: './screenshots',    // default: './screenshots'
-  retries: 2,                    // default: 2
+  retries: 1,                    // default: 1 (attempts after the first; 0 compares once)
   concurrency: 1,                // default: 1 (number of parallel browser contexts)
   logConsoleEvents: true,        // default: true; or 'error' | 'warn' | ...
   diff: {
@@ -164,6 +165,8 @@ export default defineConfig({
 ```
 
 `defineConfig` also accepts a function `(env: ConfigEnv) => UserConfig` for dynamic configuration.
+
+Unknown options are an error (`packages/config/src/validateConfig.ts`). A new option in `UserConfig` has to be listed there; it does not compile otherwise.
 
 ## Screenshot Storage Layout
 

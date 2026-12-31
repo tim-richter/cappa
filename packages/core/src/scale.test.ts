@@ -158,7 +158,7 @@ describe("pixel ratio", () => {
   });
 
   it("fails a ratio mismatch at once, without retries, and says why", async () => {
-    const screenshotTool = tool({ retries: 3 });
+    const screenshotTool = tool({ retries: 2 });
     const baseline = await screenshotTool.takeScreenshotBuffer(page, {
       fullPage: false,
     });

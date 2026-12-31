@@ -221,7 +221,7 @@ cappa agent approve example/button/primary --json
 cappa agent approve --label intentional-likely --json
 ```
 
-Approves screenshots by **exact** name — unlike `cappa approve --filter`, which matches substrings —
+Approves screenshots by **exact** name — unlike `cappa approve --filter`, which also takes parts of names and globs —
 or every changed screenshot whose current verdict carries a label. A screenshot awaiting judgment
 has no label, so `--label` never approves it. Refused when `CI` is set, so
 baselines only change on developer machines.

@@ -1460,9 +1460,11 @@ describe("cappa CLI", () => {
 
     await run();
 
-    expect(loggerInstance.warn).toHaveBeenCalledWith(
-      "No screenshots matched the provided filter(s)",
+    expect(loggerInstance.error).toHaveBeenCalledWith(
+      "No screenshot matches --filter bar",
     );
+    expect(process.exitCode).toBe(1);
+    process.exitCode = undefined;
     expect(loggerInstance.success).not.toHaveBeenCalledWith(
       expect.stringContaining("approved"),
     );

@@ -310,7 +310,7 @@ describe("ScreenshotTool retryScreenshot", () => {
   });
 
   it("returns success immediately when the first attempt passes", async () => {
-    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 3 });
+    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 2 });
     const page = createPage();
     tool.browser = {} as any;
 
@@ -332,7 +332,7 @@ describe("ScreenshotTool retryScreenshot", () => {
   it("compares with the reference as the baseline and the capture second", async () => {
     // blazediff's interpret is directional: content only in the second image
     // is an "addition". Swapping these flips additions and deletions.
-    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 1 });
+    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 0 });
     const page = createPage();
     tool.browser = {} as any;
 
@@ -353,8 +353,8 @@ describe("ScreenshotTool retryScreenshot", () => {
     );
   });
 
-  it("makes exactly `retries` total attempts when all comparisons fail", async () => {
-    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 3 });
+  it("makes one attempt plus `retries` more when all comparisons fail", async () => {
+    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 2 });
     const page = createPage();
     tool.browser = {} as any;
 
@@ -374,7 +374,7 @@ describe("ScreenshotTool retryScreenshot", () => {
   });
 
   it("passes an increasing delay to takeScreenshotBuffer on each retry", async () => {
-    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 3 });
+    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 2 });
     const page = createPage();
     tool.browser = {} as any;
 
@@ -405,7 +405,7 @@ describe("ScreenshotTool retryScreenshot", () => {
   });
 
   it("logs a warning with the next retry delay on each non-final failure", async () => {
-    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 3 });
+    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 2 });
     const page = createPage();
     tool.browser = {} as any;
 
@@ -419,7 +419,7 @@ describe("ScreenshotTool retryScreenshot", () => {
       viewport: { width: 1024, height: 768 },
     });
 
-    // retries=3 → attempts i=0,1,2; non-final failures are i=0 and i=1
+    // retries=2 → attempts i=0,1,2; non-final failures are i=0 and i=1
     expect(warnSpy).toHaveBeenCalledTimes(2);
     expect(warnSpy).toHaveBeenNthCalledWith(
       1,
@@ -432,7 +432,7 @@ describe("ScreenshotTool retryScreenshot", () => {
   });
 
   it("does not log a warning on the final retry failure", async () => {
-    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 1 });
+    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 0 });
     const page = createPage();
     tool.browser = {} as any;
 
@@ -448,11 +448,13 @@ describe("ScreenshotTool retryScreenshot", () => {
     });
 
     expect(warnSpy).not.toHaveBeenCalled();
-    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("1 retries"));
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining("after 1 attempt(s)"),
+    );
   });
 
   it("continues retrying even when images have different sizes", async () => {
-    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 3 });
+    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 2 });
     const page = createPage();
     tool.browser = {} as any;
 
@@ -1340,7 +1342,7 @@ describe("ScreenshotTool environment", () => {
         passed: false,
         differentSizes: false,
       });
-      const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 1 });
+      const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 0 });
       tool.browser = {} as never;
       tool.environment = "linux chromium/159.0.0.0";
       const warn = vi.spyOn(tool.logger, "warn").mockClear();

@@ -202,6 +202,7 @@ export {
   readPixelRatio,
   withPixelRatio,
 } from "./features/png/pixelRatio";
+export { type Filter, matchFilter } from "./filter";
 export * from "./webServer";
 export {
   type AgentReview,

@@ -215,7 +215,7 @@ export function generateFailureReportMessage(
 type CaptureOptions = {
   ci?: boolean;
   json?: boolean;
-  filter?: string;
+  filter?: string | string[];
   maxRegions?: number;
   server?: string;
   token?: string;
@@ -313,7 +313,7 @@ export function renderRunEvent(event: RunEvent): void {
 
       logger.box({
         title: "Filter Active",
-        message: `Only capturing tasks matching: ${chalk.cyan(event.filter)}`,
+        message: `Only capturing tasks matching: ${chalk.cyan([event.filter].flat().join(", "))}`,
       });
 
       for (const entry of event.plugins) {
@@ -473,7 +473,7 @@ export function registerWatchSignalHandlers(
 }
 
 export type WatchCaptureOptions = {
-  filter?: string;
+  filter?: string | string[];
 };
 
 /**
@@ -518,7 +518,7 @@ export async function watchCapture(
       case "watch:start":
         logger.info(
           `Watching ${event.paths.join(", ")}${
-            event.filter ? ` (filter: ${event.filter})` : ""
+            event.filter ? ` (filter: ${[event.filter].flat().join(", ")})` : ""
           } — press Ctrl-C to stop.`,
         );
         break;
@@ -669,6 +669,12 @@ export const runCapture = async (
     return;
   }
 
+  // A single pattern stays a string, which is all an older host understands.
+  const filter =
+    Array.isArray(options.filter) && options.filter.length === 1
+      ? options.filter[0]
+      : options.filter;
+
   const config = await getConfig();
 
   const remote = options.server !== undefined;
@@ -731,6 +737,7 @@ export const runCapture = async (
   // callback and the changed-screenshot report below.
   let groupedScreenshots: ReportableScreenshot[] = [];
   let activeRunId: string | undefined;
+  let nothingMatched = false;
   let runCompleted: Promise<void> | undefined;
 
   // Ctrl-C locally does not stop a run on another machine, so ask the host to
@@ -774,12 +781,12 @@ export const runCapture = async (
 
     try {
       run = await engine.startRun({
-        filter: options.filter,
+        filter,
         // Only a full run starts from an empty `actual/`. A filtered run
         // captures a subset; clearing would leave every other screenshot with
         // a baseline and no capture — `deleted` — and approving that deletes
         // the baseline. Each captured screenshot replaces its own diff instead.
-        clearActual: !options.filter,
+        clearActual: filter === undefined,
       });
     } catch (error) {
       // One run at a time is the host's deliberate design, not a fault, so it
@@ -797,7 +804,12 @@ export const runCapture = async (
 
     activeRunId = run.id;
 
-    runCompleted = renderRunToCompletion(engine, run.id, renderRunEvent);
+    runCompleted = renderRunToCompletion(engine, run.id, (event) => {
+      if (event.type === "filter:applied" && event.filter !== undefined) {
+        nothingMatched = event.plugins.every(({ after }) => after === 0);
+      }
+      renderRunEvent(event);
+    });
     await runCompleted;
 
     detail = await engine.getRun(run.id);
@@ -836,6 +848,23 @@ export const runCapture = async (
       return;
     }
     throw toThrowable(detail.error);
+  }
+
+  // A pattern with a typo in it must not pass for a green run.
+  if (nothingMatched) {
+    const message = `No task matches --filter ${[options.filter ?? []].flat().join(" ")}`;
+    if (options.json) {
+      await writeJson({ ok: false, runId: detail?.id, error: message });
+      process.exit(1);
+      return;
+    }
+    if (!options.watch) {
+      logger.error(message);
+      process.exit(1);
+      return;
+    }
+    // Watching goes on: the story may be the one about to be written.
+    logger.warn(message);
   }
 
   const failures = detail?.failures ?? [];
@@ -905,7 +934,7 @@ export const runCapture = async (
       return;
     }
 
-    await watchCapture(engine, { filter: options.filter });
+    await watchCapture(engine, { filter });
   }
 };
 
@@ -919,8 +948,8 @@ export const registerCaptureCommand = (program: Command): void => {
       "print a JSON summary to stdout instead of progress and reports",
     )
     .option(
-      "-f, --filter <pattern>",
-      "only capture tasks whose id matches the given glob pattern",
+      "-f, --filter <pattern...>",
+      "only capture tasks whose id is, contains or (as a glob) matches a pattern",
     )
     .option(
       "--max-regions <count>",

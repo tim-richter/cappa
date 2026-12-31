@@ -181,7 +181,9 @@ export type UserConfig = {
    */
   diff?: DiffOptions;
   /**
-   * The number of times to retry a screenshot if it fails
+   * How often to capture a screenshot again when it does not match its
+   * baseline, after the first attempt. `0` compares once.
+   * @default 1
    */
   retries?: number;
   /**

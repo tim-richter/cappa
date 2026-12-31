@@ -109,7 +109,8 @@ interface StorybookStoriesResponse {
 }
 
 export interface StorybookPluginOptions {
-  storybookUrl: string;
+  /** Where the running Storybook is, e.g. `http://localhost:6006`. */
+  url: string;
   /**
    * Optional predicate to include stories. If provided, only stories for which
    * it returns true are included. Example: (s) => s.id === 'button--primary'
@@ -193,6 +194,13 @@ function createLatch<T>() {
 export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
   options,
 ) => {
+  // Thrown while the config loads, not once a capture has started.
+  if (options && "storybookUrl" in options) {
+    throw new Error(
+      "cappaPluginStorybook: the `storybookUrl` option is now called `url`.",
+    );
+  }
+
   // One warning per run: a missing addon affects every story the same way.
   let warnedMissingAddon = false;
 
@@ -205,14 +213,14 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
       if (!options) {
         throw new Error("Storybook plugin options are required");
       }
-      if (!options.storybookUrl) {
-        throw new Error("storybookUrl is required");
+      if (!options.url) {
+        throw new Error("url is required");
       }
 
       const logger = getLogger();
 
       const {
-        storybookUrl,
+        url: storybookUrl,
         includeStories,
         excludeStories,
         storybook: defaultStorybookOptions,
@@ -427,7 +435,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
           hasEntries(storyParameters?.args) ||
           hasEntries(storyParameters?.globals)
             ? buildStorybookIframeUrl({
-                baseUrl: options?.storybookUrl || "",
+                baseUrl: options?.url || "",
                 storyId: story.id,
                 viewMode: defaultStorybookOptions?.viewMode,
                 args: storyArgs,
@@ -507,7 +515,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
             label: variant.label,
             filename: variantFilename,
             url: buildStorybookIframeUrl({
-              baseUrl: options?.storybookUrl || "",
+              baseUrl: options?.url || "",
               storyId: story.id,
               viewMode: defaultStorybookOptions?.viewMode,
               args: mergedArgs,

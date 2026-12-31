@@ -35,30 +35,38 @@ i [8/8] captured example-page--logged-in
  │    Task ID: example-button--primary                                      │
  │    Story: Example/Button - Primary                                       │
  │    Status: New screenshot (no baseline — run 'cappa approve' to accept)  │
+ │    Screenshot: example/button/primary (new)                              │
+ │    Screenshot: example/button/primary--small (new)                       │
  │                                                                          │
  │    Task ID: example-button--secondary                                    │
  │    Story: Example/Button - Secondary                                     │
  │    Status: New screenshot (no baseline — run 'cappa approve' to accept)  │
+ │    Screenshot: example/button/secondary (new)                            │
  │                                                                          │
  │    Task ID: example-button--large                                        │
  │    Story: Example/Button - Large                                         │
  │    Status: New screenshot (no baseline — run 'cappa approve' to accept)  │
+ │    Screenshot: example/button/large (new)                                │
  │                                                                          │
  │    Task ID: example-header--logged-in                                    │
  │    Story: Example/Header - Logged In                                     │
  │    Status: New screenshot (no baseline — run 'cappa approve' to accept)  │
+ │    Screenshot: example/header/loggedin (new)                             │
  │                                                                          │
  │    Task ID: example-header--logged-out                                   │
  │    Story: Example/Header - Logged Out                                    │
  │    Status: New screenshot (no baseline — run 'cappa approve' to accept)  │
+ │    Screenshot: example/header/loggedout (new)                            │
  │                                                                          │
  │    Task ID: example-page--logged-out                                     │
  │    Story: Example/Page - Logged Out                                      │
  │    Status: New screenshot (no baseline — run 'cappa approve' to accept)  │
+ │    Screenshot: example/page/loggedout (new)                              │
  │                                                                          │
  │    Task ID: example-page--logged-in                                      │
  │    Story: Example/Page - Logged In                                       │
  │    Status: New screenshot (no baseline — run 'cappa approve' to accept)  │
+ │    Screenshot: example/page/loggedin (new)                               │
  │                                                                          │
  ╰──────────────────────────────────────────────────────────────────────────╯
 

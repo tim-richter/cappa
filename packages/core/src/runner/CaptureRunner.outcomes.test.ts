@@ -26,7 +26,7 @@ beforeAll(async () => {
   outputDir = await fsp.mkdtemp(path.join(os.tmpdir(), "cappa-outcomes-"));
   tool = new ScreenshotTool({
     outputDir,
-    retries: 1,
+    retries: 0,
     viewport: { width: 200, height: 100 },
   });
   await tool.init();

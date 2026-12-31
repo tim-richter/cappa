@@ -41,6 +41,24 @@ describe("filterScreenshots", () => {
     expect(filterScreenshots(screenshots, ["modal"])).toEqual([]);
   });
 
+  it("matches every screenshot of a task by its id", () => {
+    const base = { ...newScreenshot("btn/a"), taskId: "btn--a" };
+    const variant = { ...newScreenshot("btn/a--dark"), taskId: "btn--a" };
+    const other = { ...newScreenshot("btn/a2"), taskId: "btn--a2" };
+    const all = [base, variant, other];
+    expect(filterScreenshots(all, ["btn--a"])).toEqual([base, variant]);
+    expect(filterScreenshots(all, ["btn--*"])).toEqual(all);
+  });
+
+  it("matches a name with its extension", () => {
+    const all = [newScreenshot("btn/a"), newScreenshot("btn/a--dark")];
+    expect(filterScreenshots(all, ["btn/a.png"])).toEqual([all[0]]);
+  });
+
+  it("does not match the directory screenshots are in", () => {
+    expect(filterScreenshots([newScreenshot("btn/a")], ["actual"])).toEqual([]);
+  });
+
   it("matches deleted screenshots by name (no actualPath)", () => {
     const deleted: Screenshot = {
       id: "Button/Primary",

@@ -10,6 +10,7 @@ i Found 8 tasks for StorybookPlugin
  ╰─────────────────────────────────────────────────────╯
 
 i StorybookPlugin: 0/8 tasks match filter
-√ All plugins completed successfully in <duration>
 
---- exit code: 0
+ ERROR  No task matches --filter example-nothing--*
+
+--- exit code: 1

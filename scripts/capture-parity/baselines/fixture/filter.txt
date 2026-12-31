@@ -12,20 +12,6 @@ i FixturePlugin: 1/4 tasks match filter
 √ Screenshot passed visual comparison
 i [1/1] captured fixture-beta
 √ Plugin FixturePlugin completed: 1 results
+√ All plugins completed successfully in <duration>
 
- ╭─Failed Screenshots───╮
- │                      │
- │  Total failures: 3   │
- │                      │
- │                      │
- │  Deleted baselines:  │
- │    Name: alpha       │
- │    Name: delta       │
- │    Name: gamma       │
- │                      │
- ╰──────────────────────╯
-
-
- ERROR  One or more screenshots failed in <duration>. See report above for details.
-
---- exit code: 1
+--- exit code: 0

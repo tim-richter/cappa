@@ -19,6 +19,13 @@ export default defineConfig(({ env }) => ({
 }));
 ```
 
+An option Cappa does not know is an error, so a typo cannot leave a default in place unnoticed:
+
+```
+Invalid cappa.config.ts:
+  - unknown option "diff.treshold", did you mean "threshold"?
+```
+
 ## outputDir
 
 - **type**: `string`
@@ -32,9 +39,10 @@ You most probably want to exclude the actual and diff directories from your vers
 ## retries
 
 - **type**: `number`
-- **default**: `2`
+- **default**: `1`
 
-The number of times to retry a screenshot if it fails. See the [Screenshot retries](/cappa/screenshot-retries) guide for more information.
+How often to capture a screenshot again when it does not match its baseline, after the first attempt.
+`0` compares once. See the [Screenshot retries](/cappa/screenshot-retries) guide for more information.
 
 ## concurrency
 
@@ -460,7 +468,7 @@ export default defineConfig({
     command: 'pnpm storybook --ci',
     url: 'http://localhost:6006',
   },
-  plugins: [cappaPluginStorybook({ storybookUrl: 'http://localhost:6006' })],
+  plugins: [cappaPluginStorybook({ url: 'http://localhost:6006' })],
 });
 ```
 

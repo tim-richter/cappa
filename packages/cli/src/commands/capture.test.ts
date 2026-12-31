@@ -449,6 +449,47 @@ describe("runCapture", () => {
     });
   });
 
+  describe("when no task matches the filter", () => {
+    const unmatched = () =>
+      makeFakeEngine({
+        events: [
+          event("filter:applied", {
+            filter: "typo",
+            plugins: [{ plugin: "pages", before: 3, after: 0 }],
+          }),
+          event("run:complete", { summary: {} as never }),
+        ],
+      });
+
+    it("exits 1 and says so", async () => {
+      const engine = unmatched();
+      engineRef.current = engine;
+
+      await runCapture({ filter: ["typo"] });
+
+      expect(engine.startRun).toHaveBeenCalledWith({
+        filter: "typo",
+        clearActual: false,
+      });
+      expect(loggerInstance.error).toHaveBeenCalledWith(
+        "No task matches --filter typo",
+      );
+      expect(exitSpy).toHaveBeenCalledWith(1);
+    });
+  });
+
+  it("does not mistake an empty filter for a full run", async () => {
+    const engine = makeFakeEngine({});
+    engineRef.current = engine;
+
+    await runCapture({ filter: [""] });
+
+    expect(engine.startRun).toHaveBeenCalledWith({
+      filter: "",
+      clearActual: false,
+    });
+  });
+
   it("reports failures from getRun and exits 1", async () => {
     engineRef.current = makeFakeEngine({
       detail: {
