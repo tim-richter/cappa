@@ -197,7 +197,8 @@ to confirm. Once judged, an entry carries `verdict: { label, headline, action }`
 | `--max-tile-regions <n>` | Regions rendered into each `regions.png` (default 8). |
 | `--json` | Print the summary as JSON and nothing else. |
 
-Exits with `1` while any screenshot is changed, new or deleted, like `cappa status`.
+Exits with `1` while any screenshot is changed, new or deleted, or a baseline
+[was not captured](/cli#deleted-baselines) (a warning on stderr names it), like `cappa status`.
 
 ### `cappa agent judge`
 

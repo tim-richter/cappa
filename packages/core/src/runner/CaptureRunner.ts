@@ -5,6 +5,11 @@ import { mapWithConcurrency } from "../mapWithConcurrency";
 import type { PluginTask } from "../plugin";
 import type ScreenshotTool from "../screenshot";
 import {
+  readDeletedBaselines,
+  writeDeletedBaselines,
+} from "../screenshots/deletedBaselines";
+import {
+  readCaptureManifest,
   recordCaptureOrigins,
   type ScreenshotOrigin,
   toManifestKey,
@@ -18,7 +23,9 @@ import {
   filterTasks,
   getDeletedScreenshots,
   selectTasks,
+  type TaskCapture,
   toTaskStatus,
+  withCaptureOutcome,
 } from "./tasks";
 import type {
   EmittableRunEvent,
@@ -114,6 +121,14 @@ export class CaptureRunner {
    * the capture sink's reports. Populated only while a task is executing.
    */
   private readonly taskByPage = new Map<unknown, ScreenshotOrigin>();
+  /**
+   * What the task on each page has captured so far, by screenshot name: a
+   * plugin that captures the same screenshot again means the last one.
+   */
+  private readonly capturesByPage = new Map<
+    unknown,
+    Map<string, TaskCapture>
+  >();
   /** Screenshot name → the task that captured it, for the capture manifest. */
   private readonly capturedOrigins = new Map<string, ScreenshotOrigin>();
 
@@ -315,16 +330,32 @@ export class CaptureRunner {
   }
 
   /**
-   * Record which task produces which screenshot file.
+   * Record which task produces which screenshot file, and how it compared.
    *
    * Guarded like the log sink: tests inject minimal tool stand-ins, and one
    * without the method must not fail a run — it only loses the manifest.
    */
   private attachToolCaptureSink(): void {
-    this.screenshotTool.setCaptureSink?.((page, filename) => {
+    this.screenshotTool.setCaptureSink?.((page, filename, details) => {
       const origin = this.taskByPage.get(page);
-      if (origin) {
-        this.capturedOrigins.set(toManifestKey(filename), origin);
+      if (!origin) {
+        return;
+      }
+
+      const name = toManifestKey(filename);
+      this.capturedOrigins.set(name, origin);
+
+      if (details) {
+        const { comparisonResult, filepath } = details;
+        this.capturesByPage.get(page)?.set(name, {
+          name,
+          filepath,
+          status: !comparisonResult
+            ? "new"
+            : comparisonResult.passed
+              ? "passed"
+              : "changed",
+        });
       }
     });
   }
@@ -332,6 +363,7 @@ export class CaptureRunner {
   private detachToolCaptureSink(): void {
     this.screenshotTool.setCaptureSink?.(null);
     this.taskByPage.clear();
+    this.capturesByPage.clear();
   }
 
   /**
@@ -532,6 +564,8 @@ export class CaptureRunner {
           // files written during `execute` — including variants, whose
           // filenames only the tool ever sees.
           this.taskByPage.set(page, { taskId: task.id, plugin: plugin.name });
+          const captures = new Map<string, TaskCapture>();
+          this.capturesByPage.set(page, captures);
           let result: unknown;
           try {
             result = await plugin.execute(
@@ -542,12 +576,15 @@ export class CaptureRunner {
             );
           } finally {
             this.taskByPage.delete(page);
+            this.capturesByPage.delete(page);
           }
           const durationMs = this.now() - taskStart;
 
           completedTasks++;
 
-          result = this.explainTaskError(result);
+          result = withCaptureOutcome(this.explainTaskError(result), [
+            ...captures.values(),
+          ]);
 
           const failed = didScreenshotFail(result);
           const status = toTaskStatus(result);
@@ -644,10 +681,61 @@ export class CaptureRunner {
     }
 
     try {
-      this.deletedScreenshots = await getDeletedScreenshots(this.outputDir);
+      this.deletedScreenshots = await this.confirmDeleted(
+        await getDeletedScreenshots(this.outputDir),
+      );
     } catch (error) {
       this.log("warn", "Could not check for deleted screenshots:", error);
+      return;
     }
+
+    if (
+      !(await writeDeletedBaselines(this.outputDir, this.deletedScreenshots))
+    ) {
+      this.log(
+        "warn",
+        "Could not record the deleted screenshots; they will not be listed for approval.",
+      );
+    }
+  }
+
+  /**
+   * Of the baselines without a capture, those this run established are gone.
+   *
+   * Approving a deletion removes the baseline, so "was not captured" is not
+   * enough. A run in which every task went through covers everything. Any other
+   * can only speak for a baseline whose task it knows, from the manifest: gone
+   * when that task ran and no longer captured it, or was not discovered at all.
+   */
+  private async confirmDeleted(withoutCapture: string[]): Promise<string[]> {
+    const { filter, taskIds, plugins } = this.request;
+    const partial =
+      filter !== undefined ||
+      taskIds !== undefined ||
+      plugins !== undefined ||
+      this.controller.signal.aborted;
+    const wentThrough = ({ status }: TaskRecord) =>
+      status !== "failed" && status !== "pending" && status !== "running";
+
+    if (!partial && [...this.taskRecords.values()].every(wentThrough)) {
+      return withoutCapture;
+    }
+
+    const [manifest, alreadyDeleted] = await Promise.all([
+      readCaptureManifest(this.outputDir),
+      readDeletedBaselines(this.outputDir),
+    ]);
+
+    return withoutCapture.filter((filename) => {
+      const name = toManifestKey(filename);
+      const origin = manifest.screenshots[name];
+      const record = origin && this.taskRecords.get(origin.taskId);
+
+      if (record && record.plugin === origin.plugin) {
+        return wentThrough(record);
+      }
+      return alreadyDeleted.has(name) || (!partial && origin !== undefined);
+    });
   }
 }
 

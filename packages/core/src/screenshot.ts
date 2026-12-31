@@ -176,9 +176,14 @@ export type ScreenshotLogSink = (
  *
  * `page` identifies the caller: a run captures several tasks in parallel, one
  * per pooled page, so the page is the only thing that ties a filename back to
- * the task that asked for it.
+ * the task that asked for it. `details` carries the comparison, or none when
+ * there was no baseline to compare with.
  */
-export type ScreenshotCaptureSink = (page: Page, filename: string) => void;
+export type ScreenshotCaptureSink = (
+  page: Page,
+  filename: string,
+  details: ScreenshotCaptureDetails,
+) => void;
 
 const LOG_SINK_LEVELS = [
   "debug",
@@ -1224,7 +1229,7 @@ class ScreenshotTool {
     // claim a file it never wrote. A failing sink is the observer's problem and
     // must not fail the capture.
     try {
-      this.captureSink?.(page, filename);
+      this.captureSink?.(page, filename, result);
     } catch {
       // ignored
     }

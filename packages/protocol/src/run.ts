@@ -83,6 +83,9 @@ export const pluginCaptureResultSchema = z.looseObject({
   filepath: z.string().optional(),
   storyId: z.string().optional(),
   storyName: z.string().optional(),
+  failedScreenshots: z
+    .array(z.object({ name: z.string(), status: z.enum(["changed", "new"]) }))
+    .optional(),
 });
 
 export type PluginCaptureResult = z.infer<typeof pluginCaptureResultSchema>;

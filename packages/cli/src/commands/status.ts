@@ -4,6 +4,7 @@ import { getLogger } from "@cappa/logger";
 import chalk from "chalk";
 
 import { describeChanges } from "../utils/describeChanges";
+import { warnAboutUncaptured } from "../utils/uncaptured";
 
 type StatusOptions = {
   maxRegions?: number;
@@ -36,7 +37,11 @@ export const status = async (options: StatusOptions = {}) => {
     });
   }
 
+  const uncaptured = await warnAboutUncaptured(config.outputDir);
+
+  // An uncaptured baseline is unverified, and a gate must not read that as fine.
   if (
+    uncaptured > 0 ||
     groupedScreenshots.some((s) =>
       ["new", "changed", "deleted"].includes(s.category),
     )

@@ -116,6 +116,7 @@ import {
   toTaskStatus,
 } from "./runner/tasks";
 import {
+  type FailedCapture,
   type PluginCaptureResult,
   type RunDetail,
   type RunEvent,
@@ -141,7 +142,10 @@ import ScreenshotTool, {
   type ScreenshotCaptureSink,
   type ScreenshotVariantCaptureDetails,
 } from "./screenshot";
-import { collectScreenshots } from "./screenshots/collectScreenshots";
+import {
+  collectScreenshots,
+  listUncapturedBaselines,
+} from "./screenshots/collectScreenshots";
 import { groupScreenshots } from "./screenshots/groupScreenshots";
 import {
   type CaptureManifest,
@@ -249,6 +253,7 @@ export {
   type EmittableWatchEvent,
   ENGINE_ERROR_CODES,
   ensurePlaywrightContainer,
+  type FailedCapture,
   type FailedScreenshot,
   type FileWatcher,
   FsScreenshotStore,
@@ -266,6 +271,7 @@ export {
   LocalEngine,
   type LocalEngineOptions,
   type LogConsoleEvents,
+  listUncapturedBaselines,
   MANIFEST_FILENAME,
   MANIFEST_VERSION,
   mapWithConcurrency,

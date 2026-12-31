@@ -4,6 +4,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { collectScreenshots } from "../screenshots/collectScreenshots";
+import { writeDeletedBaselines } from "../screenshots/deletedBaselines";
 import { agentReportPath } from "./paths";
 import {
   clearJudgment,
@@ -61,6 +62,7 @@ describe("runAgentCheck", () => {
     await write("actual", "passed", same);
     await write("actual", "brand-new", same);
     await write("expected", "removed", same);
+    await writeDeletedBaselines(outputDir, ["removed"]);
 
     const report = await runAgentCheck({ outputDir });
 

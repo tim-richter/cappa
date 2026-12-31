@@ -1,7 +1,8 @@
 import { getConfig } from "@cappa/config";
 import type { Screenshot } from "@cappa/core";
-import { groupScreenshots, ScreenshotFileSystem } from "@cappa/core";
+import { collectScreenshots, ScreenshotFileSystem } from "@cappa/core";
 import { getLogger } from "@cappa/logger";
+import { warnAboutUncaptured } from "../utils/uncaptured";
 
 export const approve = async (options: { filter?: string[] }) => {
   const logger = getLogger();
@@ -12,19 +13,15 @@ export const approve = async (options: { filter?: string[] }) => {
 
   const fileSystem = new ScreenshotFileSystem(config.outputDir);
 
-  const [actualScreenshots, diffScreenshots, expectedScreenshots] =
-    await Promise.all([
-      fileSystem.getActualScreenshots(),
-      fileSystem.getDiffScreenshots(),
-      fileSystem.getExpectedScreenshots(),
-    ]);
+  // Lists a baseline as `deleted` only when a run established that it is gone,
+  // which is what makes approving it — removing the baseline — safe.
+  let screenshotsToApprove = await collectScreenshots(config.outputDir);
+  await warnAboutUncaptured(config.outputDir);
 
-  let screenshotsToApprove = await groupScreenshots(
-    actualScreenshots,
-    expectedScreenshots,
-    diffScreenshots,
-    config.outputDir,
-  );
+  if (screenshotsToApprove.length === 0) {
+    logger.warn("Nothing to approve. Run `cappa capture` first.");
+    return;
+  }
 
   const filters =
     options.filter?.map((filter: string) => filter.toLowerCase()) ?? [];

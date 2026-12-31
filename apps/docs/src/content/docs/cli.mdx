@@ -46,6 +46,9 @@ A filtered run replaces only the screenshots it captures. Every other screenshot
 from the last run, rather than losing its capture and showing up as `deleted`. A full run (no
 filter) still starts from an empty `actual/` and `diff/`.
 
+A task fails when any screenshot it takes, variants included, differs from its baseline or has
+none. The failure report names the screenshots.
+
 When a filter is active, Cappa displays a hint box and logs how many tasks matched per plugin so
 you can verify the pattern is selecting what you expect.
 
@@ -282,11 +285,27 @@ a screenshot is approved if it matches any of them.
 cappa approve --filter Button --filter Input
 ```
 
+### Deleted baselines
+
+Approving a `deleted` screenshot removes its baseline, so Cappa only lists one as `deleted` when the
+last `cappa capture` established that the screenshot is gone: its story or page no longer exists,
+or its task ran and did not take it. A baseline that merely has no capture is left alone, and
+`approve`, `status` and `agent check` warn about it. That is the case when:
+
+- nothing was captured yet, as on a fresh checkout
+- a `--filter` left its task out
+- its task failed with an error, or the run was cancelled
+
+Run `cappa capture` without a filter, with every task going through, to settle these. When a task
+fails and Cappa never captured one of the missing baselines on this machine, it cannot tell whose
+it is, and keeps it.
+
 ## `cappa status`
 
 Summarizes the state of your screenshot directory, showing how many files are pending approval and
-whether any captures are missing. When any screenshots are `new`, `changed`, or `deleted`, the
-command exits with code `1`, making it suitable as a CI/script gate:
+whether any captures are missing. When any screenshots are `new`, `changed`, or `deleted`, or a
+baseline [was not captured](#deleted-baselines), the command exits with code `1`, making it suitable
+as a CI/script gate:
 
 ```bash
 cappa status && deploy.sh
