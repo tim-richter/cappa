@@ -183,6 +183,7 @@ export function ScreenshotComparison({
           <Button
             variant="ghost"
             size="sm"
+            aria-label="Back"
             onClick={onBack}
             className="text-card-foreground hover:text-card-foreground/80 hover:bg-accent"
           >
@@ -313,7 +314,7 @@ export function ScreenshotComparison({
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
-                  aria-label="Approve"
+                  aria-label="Approve screenshot"
                   onClick={() => approveScreenshot()}
                   size="icon"
                   className="fixed bottom-4 right-4 z-50 rounded-full transition-all size-16 text-green-100 bg-green-800 hover:bg-green-900 dark:bg-green-700 dark:text-green-100 dark:hover:bg-green-600"
