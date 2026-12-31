@@ -70,7 +70,9 @@ export const List = ({
       )
     : {};
 
-  const columns = canSelect ? [selectColumn, nameColumn] : [nameColumn];
+  const columns: DataTableColumnDef<Screenshot>[] = canSelect
+    ? [selectColumn, nameColumn]
+    : [nameColumn];
 
   // Only when there is something to show: an empty column on every page of
   // a project that never ran `cappa agent check` is noise.
