@@ -1,5 +1,5 @@
 ---
-"@cappa/plugin-storybook": minor
+"@cappa/plugin-storybook": major
 ---
 
 **Breaking:** the `storybookUrl` option is now called `url`. The old name fails with an error that says so.

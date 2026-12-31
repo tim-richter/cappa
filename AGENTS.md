@@ -189,6 +189,12 @@ pnpm dev
 pnpm release      # builds all + changeset publish
 ```
 
+Releases normally run in `release.yml`: merging the "Version Packages" PR it keeps open publishes to npm.
+
+While `.changeset/pre.json` has `"mode": "pre"`, that PR releases the next `-rc.N` under the npm tag `rc`,
+and `latest` stays where it is. To release the stable version, commit the result of
+`pnpm changeset pre exit`. The release PR then collects the changesets of all RCs from `.changeset/pre/`.
+
 ## Conventions
 
 ### Code Style (enforced by Biome)
@@ -210,7 +216,7 @@ pnpm release      # builds all + changeset publish
 - Every change to a published package needs a changeset file
 - Run `pnpm changeset` to create one interactively
 - Packages excluded from changesets (`.changeset/config.json` `ignore`): `web`, `@workspace/ui`, `@cappa/example-storybook`, `@cappa/example-storybook-10`, `@cappa/config-ts`, `@cappa/docs`
-- `@cappa/server` and `web` are version-linked (`linked`) in changeset config; `baseBranch` is `main`
+- All published packages share one version (`fixed` in changeset config): a new one has to be added there. `baseBranch` is `main`
 
 ### Documentation
 - Update `apps/docs` when making changes or adding features to any public package

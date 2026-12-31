@@ -50,6 +50,13 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Type-check
+        run: pnpm tsc
+
+      # That both the ESM and the CJS types of every package resolve.
+      - name: Check the published types
+        run: pnpm attw
+
       - name: Test
         run: pnpm test
 
