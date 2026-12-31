@@ -1,5 +1,5 @@
 import type { Page } from "playwright-core";
-import type { WaitStrategy } from "./types";
+import type { PageEntry, WaitStrategy } from "./types";
 
 /**
  * Default wait strategy applied when no overrides are set.
@@ -172,15 +172,57 @@ export function deriveFilenameFromUrl(url: string): string {
  * Sanitize a user-provided name into a valid filename.
  */
 export function sanitizeName(name: string): string {
-  const parts = name.split("/").filter(Boolean);
+  const parts = name
+    .split("/")
+    .filter((part) => part !== "" && part !== "." && part !== "..");
 
-  const sanitized = parts.map((part) =>
+  const clean = (part: string, disallowed: RegExp) =>
     part
       .replace(/\.png$/i, "")
-      .replace(/[^a-zA-Z0-9_-]/g, "-")
+      .replace(disallowed, "-")
       .replace(/-+/g, "-")
-      .replace(/^-|-$/g, ""),
+      .replace(/^-|-$/g, "");
+
+  const sanitized = parts.map(
+    (part) =>
+      clean(part, /[^a-zA-Z0-9_-]/g) ||
+      // Nothing left, as with "日本語": keep the letters of any script.
+      clean(part.normalize("NFC"), /[^\p{L}\p{M}\p{N}_-]/gu),
   );
 
+  if (sanitized.length === 0 || sanitized.includes("")) {
+    throw new Error(
+      `Page name "${name}" cannot be used as a filename: every part of it needs a letter or digit`,
+    );
+  }
+
   return `${sanitized.join("/")}.png`;
+}
+
+/** The file a page's screenshot is saved as. */
+export function pageFilename(entry: Pick<PageEntry, "name" | "url">): string {
+  return entry.name
+    ? sanitizeName(entry.name)
+    : deriveFilenameFromUrl(entry.url);
+}
+
+/**
+ * Fail when two pages would be saved as the same file, where the last one
+ * captured would silently win. Case is ignored, as macOS and Windows do.
+ */
+export function assertDistinctFilenames(entries: readonly PageEntry[]): void {
+  const seen = new Map<string, PageEntry>();
+
+  for (const entry of entries) {
+    const filename = pageFilename(entry);
+    const other = seen.get(filename.toLowerCase());
+    if (other) {
+      const describe = ({ name, url }: PageEntry) =>
+        name ? `"${name}" (${url})` : url;
+      throw new Error(
+        `Pages ${describe(other)} and ${describe(entry)} would both be saved as ${filename}. Give each its own \`name\`.`,
+      );
+    }
+    seen.set(filename.toLowerCase(), entry);
+  }
 }

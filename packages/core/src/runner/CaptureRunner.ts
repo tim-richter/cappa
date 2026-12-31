@@ -26,6 +26,7 @@ import {
   type TaskCapture,
   toTaskStatus,
   withCaptureOutcome,
+  withTaskError,
 } from "./tasks";
 import type {
   EmittableRunEvent,
@@ -129,6 +130,13 @@ export class CaptureRunner {
     unknown,
     Map<string, TaskCapture>
   >();
+  /**
+   * Which task captured each file of this run, by its name in lower case:
+   * macOS and Windows keep one file for names that differ in case only.
+   */
+  private readonly fileOwners = new Map<string, ScreenshotOrigin>();
+  /** What a task did to another's file, by the page it is running on. */
+  private readonly overwritesByPage = new Map<unknown, string>();
   /** Screenshot name → the task that captured it, for the capture manifest. */
   private readonly capturedOrigins = new Map<string, ScreenshotOrigin>();
 
@@ -345,6 +353,19 @@ export class CaptureRunner {
       const name = toManifestKey(filename);
       this.capturedOrigins.set(name, origin);
 
+      const owner = this.fileOwners.get(name.toLowerCase());
+      if (!owner) {
+        this.fileOwners.set(name.toLowerCase(), origin);
+      } else if (
+        owner.taskId !== origin.taskId ||
+        owner.plugin !== origin.plugin
+      ) {
+        this.overwritesByPage.set(
+          page,
+          `Screenshot "${name}" was already captured by task "${owner.taskId}" of ${owner.plugin}, and one of the two replaced the other. Give them different names.`,
+        );
+      }
+
       if (details) {
         const { comparisonResult, filepath } = details;
         this.capturesByPage.get(page)?.set(name, {
@@ -364,6 +385,8 @@ export class CaptureRunner {
     this.screenshotTool.setCaptureSink?.(null);
     this.taskByPage.clear();
     this.capturesByPage.clear();
+    this.fileOwners.clear();
+    this.overwritesByPage.clear();
   }
 
   /**
@@ -567,6 +590,7 @@ export class CaptureRunner {
           const captures = new Map<string, TaskCapture>();
           this.capturesByPage.set(page, captures);
           let result: unknown;
+          let overwrite: string | undefined;
           try {
             result = await plugin.execute(
               task,
@@ -577,6 +601,8 @@ export class CaptureRunner {
           } finally {
             this.taskByPage.delete(page);
             this.capturesByPage.delete(page);
+            overwrite = this.overwritesByPage.get(page);
+            this.overwritesByPage.delete(page);
           }
           const durationMs = this.now() - taskStart;
 
@@ -585,6 +611,11 @@ export class CaptureRunner {
           result = withCaptureOutcome(this.explainTaskError(result), [
             ...captures.values(),
           ]);
+          // Neither comparison can be trusted: one of them describes a file
+          // that is no longer there.
+          if (overwrite) {
+            result = withTaskError(result, overwrite);
+          }
 
           const failed = didScreenshotFail(result);
           const status = toTaskStatus(result);

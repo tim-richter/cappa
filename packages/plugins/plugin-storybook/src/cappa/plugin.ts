@@ -13,6 +13,7 @@ import type {
   StorybookRenderOptions,
   StoryWaitOptions,
 } from "../types";
+import { assignFilenames } from "./filenames";
 import { waitForStoryParameters } from "./story-parameters";
 import { buildStorybookIframeUrl } from "./storybook-url";
 import {
@@ -250,6 +251,11 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
       const data = (await response.json()) as StorybookStoriesResponse;
       const stories = Object.values(data.entries);
 
+      // Before filtering, so a story is named the same whatever is selected.
+      const filenames = assignFilenames(
+        stories.filter((story) => story.type === "story"),
+      );
+
       let filteredStories = stories;
 
       if (includeStories) {
@@ -285,6 +291,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
         }),
         data: {
           story,
+          filename: filenames.get(story.id),
         },
       }));
     },
@@ -336,8 +343,13 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
         const currentLatch = createLatch<ScreenshotOptionsStorybook>();
         context.latchMap.set(story.id, currentLatch);
 
-        // Navigate to story
+        // Navigate to story. The viewport is always set first: the pooled page
+        // may still have the previous story's, and a component that reads the
+        // width on mount would keep the layout for it.
         const captureStart = performance.now();
+        const initialViewport =
+          options?.defaultViewport ?? screenshotTool.viewport;
+        await page.setViewportSize(initialViewport);
         await page.goto(url, { timeout: screenshotTool.connectionTimeout });
 
         // Get story parameters. The decorator reports them; a story it never
@@ -386,12 +398,13 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
           logger.debug("Taking screenshot with options", storyParameters);
         }
 
-        const resolvedViewport =
-          storyParameters?.viewport ??
-          options?.defaultViewport ??
-          screenshotTool.viewport;
-
-        await page.setViewportSize(resolvedViewport);
+        const resolvedViewport = storyParameters?.viewport ?? initialViewport;
+        const viewportChanged =
+          resolvedViewport.width !== initialViewport.width ||
+          resolvedViewport.height !== initialViewport.height;
+        if (viewportChanged) {
+          await page.setViewportSize(resolvedViewport);
+        }
 
         // Story-level args and globals, layered over the plugin-level ones.
         // Variants layer their own overrides on top of these.
@@ -404,10 +417,10 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
           ...storyParameters?.globals,
         };
 
-        // The story's own screenshot is taken at the URL discovery built,
-        // before the story had told cappa anything, so args and globals it
-        // asked for only reach it by rebuilding that URL and loading it again.
-        // The reload is paid only by stories that actually set them, and it
+        // The story was loaded before it had told cappa anything, so args and
+        // globals it asked for only reach it by rebuilding that URL, and its
+        // own viewport is only there on mount, by loading it again. The reload
+        // is paid only by stories that actually set one of them, and it
         // happens before the freeze/idle/play sequence below so that those all
         // wait on the render that is about to be captured.
         const baseUrl =
@@ -425,7 +438,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
               })
             : url;
 
-        if (baseUrl !== url) {
+        if (baseUrl !== url || viewportChanged) {
           logger.debug(`Reloading story with story-level render options`);
           await page.goto(baseUrl, {
             timeout: screenshotTool.connectionTimeout,
@@ -456,7 +469,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
         const toLocatorMask = (mask?: string[]) =>
           mask?.map((selector) => page.locator(selector));
 
-        const filename = buildFilename(story);
+        const filename: string = data.filename ?? buildFilename(story);
 
         // Convert variants to the new format with URLs
         const variantsWithUrls: ScreenshotVariantWithUrl[] = [];

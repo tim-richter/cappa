@@ -133,4 +133,44 @@ describe("CaptureRunner task outcomes", () => {
       error: "console error on the page",
     });
   });
+
+  it("waits a configured delay before comparing the first time", async () => {
+    const page = tool.pages[0];
+    if (!page) throw new Error("no page");
+    const url = `data:text/html,${encodeURIComponent(
+      `<body style="margin:0"><div id="b" style="width:80px;height:40px;background:red"></div><script>setTimeout(() => { b.style.background = "blue" }, 400)</script></body>`,
+    )}`;
+    const capture = async () =>
+      (
+        await tool.captureWithVariants(
+          page,
+          "delayed.png",
+          url,
+          { delay: 900 },
+          [],
+        )
+      ).base;
+
+    await capture();
+    await approveAll();
+
+    expect((await capture()).comparisonResult?.passed).toBe(true);
+  });
+
+  it("refuses variants that would be saved to the same file", async () => {
+    const page = tool.pages[0];
+    if (!page) throw new Error("no page");
+
+    await expect(
+      tool.captureWithVariants(page, "home.png", html("red"), {}, [
+        { id: "a b", url: html("red") },
+        { id: "a-b", url: html("blue") },
+      ]),
+    ).rejects.toThrow('"a b" and "a-b" would both be saved as home--a-b.png');
+    await expect(
+      tool.capture(page, "home.png", {
+        variants: [{ id: "x", filename: "home.png" }],
+      }),
+    ).rejects.toThrow("would both be saved as home.png");
+  });
 });

@@ -182,6 +182,38 @@ describe("CaptureRunner capture manifest", () => {
     expect(screenshots["task-b-shot"]?.taskId).toBe("task-b");
   });
 
+  it("fails a task that overwrites another task's screenshot", async () => {
+    const outputDir = await tempDir();
+    const tool = createTool(outputDir);
+    const plugin: RunnablePlugin = {
+      name: "pages",
+      discover: async () => [
+        { id: "task-a", url: "http://localhost/a" },
+        { id: "task-b", url: "http://localhost/b" },
+      ],
+      execute: async (task, page) => {
+        // Differs in case only: one file on macOS and Windows.
+        const filename = task.id === "task-a" ? "home.png" : "Home.png";
+        await writeActual(outputDir, filename);
+        // Capturing the same screenshot again within a task is fine.
+        tool.emitCapture(page, filename);
+        tool.emitCapture(page, filename);
+        return { success: true };
+      },
+    };
+
+    const detail = await new CaptureRunner({
+      screenshotTool: tool,
+      plugins: [plugin],
+      outputDir,
+      fileSystem: new ScreenshotFileSystem(outputDir),
+    }).run();
+
+    expect(detail.failures).toHaveLength(1);
+    expect(detail.failures[0]?.taskId).toBe("task-b");
+    expect(detail.failures[0]?.result.error).toMatch(/"Home".*already.*task-a/);
+  });
+
   it("preserves origins a partial run did not re-capture", async () => {
     const outputDir = await tempDir();
 
