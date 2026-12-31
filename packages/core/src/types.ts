@@ -91,7 +91,7 @@ export interface DiffConfigGMSD {
   /**
    * The highest score that still passes. GMSD scores the image as a whole: 0
    * for no difference, higher the more it differs, rarely above 0.35.
-   * @default 0.1
+   * @default 0.05
    */
   maxScore?: number;
   /**

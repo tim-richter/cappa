@@ -1,4 +1,4 @@
-import { getConfig } from "@cappa/config";
+import { getConfig, type ResolvedUserConfig } from "@cappa/config";
 import {
   buildPlaywrightImage,
   installedPlaywrightVersion,
@@ -12,6 +12,18 @@ import type { Command } from "commander";
 type BrowserDownOptions = { cli?: string; images?: boolean };
 type BrowserBuildOptions = { cli?: string };
 
+type Container = Parameters<typeof resolveContainerOptions>[0];
+
+/** The `container` option of every browser the config captures with. */
+const configuredContainers = ({
+  browser,
+}: Pick<ResolvedUserConfig, "browser">): Container[] => {
+  const providers = (browser?.instances ?? [{ provider: undefined }]).map(
+    ({ provider }) => provider ?? browser?.provider,
+  );
+  return [...new Set(providers)].map((provider) => provider?.options.container);
+};
+
 /**
  * The container CLI to use: `--cli`, else the config's
  * `playwright({ container: { cli } })`, else `CAPPA_CONTAINER_CLI`, else
@@ -19,17 +31,20 @@ type BrowserBuildOptions = { cli?: string };
  */
 const resolveCli = async (cli: string | undefined): Promise<string> => {
   if (cli) return cli;
-  let container: Parameters<typeof resolveContainerOptions>[0];
+  let configured: string | undefined;
   try {
-    container = (await getConfig()).browser?.provider?.options?.container;
+    configured = configuredContainers(await getConfig())
+      .map((container) =>
+        typeof container === "object" ? container.cli : undefined,
+      )
+      .find((candidate) => typeof candidate === "string");
   } catch (error) {
     getLogger().debug("Could not load the config:", error);
   }
-  const configured =
-    container && container !== true && typeof container.cli === "string"
-      ? { cli: container.cli }
-      : true;
-  return resolveContainerOptions(configured)?.cli ?? "docker";
+  return (
+    resolveContainerOptions(configured ? { cli: configured } : true)?.cli ??
+    "docker"
+  );
 };
 
 /**
@@ -67,10 +82,13 @@ export const browserDown = async (options: BrowserDownOptions = {}) => {
 export const browserBuild = async (options: BrowserBuildOptions = {}) => {
   const logger = getLogger();
   const config = await getConfig();
-  const container = resolveContainerOptions(
-    config.browser?.provider?.options?.container,
-  );
-  if (!container?.build) {
+  const containers = configuredContainers(config).flatMap((container) => {
+    const resolved = resolveContainerOptions(container);
+    return resolved?.build
+      ? [{ cli: resolved.cli, build: resolved.build }]
+      : [];
+  });
+  if (containers.length === 0) {
     throw new Error(
       "cappa browser build needs playwright({ container: { build } }) in cappa.config.ts — there is no Dockerfile to build.",
     );
@@ -82,19 +100,21 @@ export const browserBuild = async (options: BrowserBuildOptions = {}) => {
     );
   }
 
-  const cli = options.cli ?? container.cli;
-  const { tag } = await buildPlaywrightImage({
-    cli,
-    version,
-    build: container.build,
-    force: true,
-    log: (message) => logger.info(message),
-  });
-  logger.success(`Built ${tag}`);
+  for (const { cli: configuredCli, build } of containers) {
+    const cli = options.cli ?? configuredCli;
+    const { tag } = await buildPlaywrightImage({
+      cli,
+      version,
+      build,
+      force: true,
+      log: (message) => logger.info(message),
+    });
+    logger.success(`Built ${tag}`);
 
-  const removed = await removePlaywrightContainers({ cli, image: tag });
-  for (const name of removed) {
-    logger.success(`Removed ${name}; the next capture starts a fresh one`);
+    const removed = await removePlaywrightContainers({ cli, image: tag });
+    for (const name of removed) {
+      logger.success(`Removed ${name}; the next capture starts a fresh one`);
+    }
   }
 };
 

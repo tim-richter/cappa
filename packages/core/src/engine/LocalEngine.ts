@@ -3,7 +3,12 @@ import type { LogConsoleEvents } from "../consoleEvents";
 import type { CropSetting } from "../crop";
 import type { DeterministicSetting } from "../deterministic";
 import { ScreenshotFileSystem } from "../filesystem";
-import type { BrowserConfig } from "../playwright";
+import {
+  type BrowserConfig,
+  type BrowserRun,
+  resolveBrowserConfig,
+  toBrowserRuns,
+} from "../playwright";
 import type { PluginTask } from "../plugin";
 import { CaptureRunner } from "../runner/CaptureRunner";
 import type {
@@ -27,6 +32,7 @@ import {
   WebServerPool,
   type WebServerPoolOptions,
 } from "../webServer/WebServerPool";
+import { BrowserSet } from "./BrowserSet";
 import { RunStore, type RunStoreOptions } from "./RunStore";
 import {
   type ApproveResult,
@@ -62,7 +68,7 @@ export type LocalEngineOptions = {
   scale?: ScreenshotScale;
   viewport?: Viewport;
   connectionTimeout?: number;
-  /** Provider, headless mode and instance — see `UserConfig.browser`. */
+  /** Provider, headless mode and instances — see `UserConfig.browser`. */
   browser?: BrowserConfig;
   /** Fixed clock and seeded randomness — see `UserConfig.deterministic`. */
   deterministic?: DeterministicSetting;
@@ -143,7 +149,7 @@ export class LocalEngine implements CaptureEngine {
   private readonly options: LocalEngineOptions;
   private readonly plugins: RunnablePlugin[];
   private readonly fileSystem: ScreenshotFileSystem;
-  private readonly browser: WarmBrowser;
+  private readonly browser: WarmBrowser<BrowserSet>;
   private readonly runs: RunStore;
   private readonly webServers: WebServerPool;
 
@@ -183,7 +189,7 @@ export class LocalEngine implements CaptureEngine {
       ...options.webServerPool,
     });
     this.browser = new WarmBrowser({
-      create: options.createScreenshotTool ?? (() => this.buildTool()),
+      create: () => this.buildBrowsers(),
       idleTimeoutMs: options.browserIdleTimeoutMs,
       // Same lifetime as the browser, idle timeout included: a review session
       // left open gives the port back, and the next run starts — and rebuilds
@@ -192,7 +198,21 @@ export class LocalEngine implements CaptureEngine {
     });
   }
 
-  private buildTool(): ScreenshotTool {
+  private buildBrowsers(): BrowserSet {
+    const { createScreenshotTool } = this.options;
+    if (createScreenshotTool) {
+      return new BrowserSet([createScreenshotTool()]);
+    }
+    const [first, ...others] = toBrowserRuns(
+      resolveBrowserConfig(this.options.browser),
+    );
+    return new BrowserSet([
+      this.buildTool(first),
+      ...others.map((run) => this.buildTool(run)),
+    ]);
+  }
+
+  private buildTool({ browser, filenameSuffix }: BrowserRun): ScreenshotTool {
     return new ScreenshotTool({
       outputDir: this.options.outputDir,
       diff: this.options.diff,
@@ -204,7 +224,8 @@ export class LocalEngine implements CaptureEngine {
       scale: this.options.scale ?? "css",
       viewport: this.options.viewport ?? { width: 1920, height: 1080 },
       connectionTimeout: this.options.connectionTimeout,
-      browser: this.options.browser,
+      browser,
+      filenameSuffix,
       deterministic: this.options.deterministic,
     });
   }
@@ -253,10 +274,10 @@ export class LocalEngine implements CaptureEngine {
     try {
       await this.validateTaskIds(request);
 
-      const tool = await this.browser.acquire();
+      const { tools } = await this.browser.acquire();
 
       const runner = new CaptureRunner({
-        screenshotTool: tool,
+        screenshotTool: tools,
         plugins: this.plugins,
         outputDir: this.options.outputDir,
         fileSystem: this.fileSystem,
@@ -597,7 +618,9 @@ export class LocalEngine implements CaptureEngine {
   }
 
   private async discoverTargets(): Promise<Target[]> {
-    const tool = await this.browser.acquire();
+    const {
+      tools: [tool],
+    } = await this.browser.acquire();
 
     try {
       // Plugins discover by asking the app, so it has to be up.

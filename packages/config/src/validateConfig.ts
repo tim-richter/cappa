@@ -1,5 +1,6 @@
 import type {
   BrowserConfig,
+  BrowserInstance,
   ContentCropOptions,
   DeterministicOptions,
   DiffConfig,
@@ -62,7 +63,10 @@ const options: Options = {
   browser: {
     provider: true,
     headless: true,
-    instances: { browser: true },
+    instances: {
+      browser: true,
+      provider: true,
+    } satisfies Known<BrowserInstance>,
   } satisfies Known<BrowserConfig>,
   review: {
     theme: true,

@@ -1,6 +1,7 @@
 import path from "node:path";
 import {
   type ConfigEnv,
+  DEFAULT_GMSD_MAX_SCORE,
   type ResolvedBrowserConfig,
   type ResolvedDeterministic,
   type ResolvedWebServerConfig,
@@ -22,7 +23,7 @@ import { validateConfig } from "./validateConfig";
  * `getConfig` fills all three of its fields, so callers should not have to
  * re-apply defaults that have already been applied. `webServer` is always a
  * list, with relative `cwd`s already resolved against the config's directory.
- * `browser` has its provider, `headless` and single instance filled in.
+ * `browser` has its provider, `headless` and instances filled in.
  */
 export type ResolvedUserConfig = Required<
   Omit<
@@ -103,7 +104,7 @@ export async function getConfig(
 
     return {
       type: "gmsd",
-      maxScore: userConfig.diff.maxScore ?? 0.1,
+      maxScore: userConfig.diff.maxScore ?? DEFAULT_GMSD_MAX_SCORE,
       downsample: userConfig.diff.downsample ?? 0,
       c: userConfig.diff.c ?? 170,
     };

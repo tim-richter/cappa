@@ -74,7 +74,7 @@ or device pixel ratio than the screenshot on screen, which is worth knowing befo
 looking for the change.
 
 This is separate from the region boxes in the diff view. Those come from cappa's own
-[`diff.interpret`](/configuration#diffinterpret) pass and only exist when a local run
+[`diff.interpret`](/cappa/configuration#diffinterpret) pass and only exist when a local run
 produced them; an inspect region is one you typed, so it works on any screenshot — new,
 passed, or one cappa has never diffed.
 
@@ -100,7 +100,7 @@ session does not hold a browser process indefinitely.
 Contexts are recycled before every run, so a capture started from the UI is taken against
 the same clean state the CLI would use.
 
-Tune the idle window with [`review.browserIdleTimeout`](/configuration#reviewbrowseridletimeout).
+Tune the idle window with [`review.browserIdleTimeout`](/cappa/configuration#reviewbrowseridletimeout).
 
 An active watch session suspends that timer entirely: a session left idle over a coffee
 break would otherwise pay a full browser start-up on the next save, which is the cost watch
@@ -123,8 +123,8 @@ src/components/Button.stories.tsx changed — re-capturing 2 tasks
 
 How much gets re-captured depends on what the plugins can tell Cappa about the file you
 saved — precise for a story file with `@cappa/plugin-storybook`, a whole-plugin re-run for
-a component it cannot attribute. [Watch mode](/cli#watch-mode) covers the rules, and
-[Custom Plugins](/custom-plugins#watch-support) covers teaching your own plugin the
+a component it cannot attribute. [Watch mode](/cappa/cli#watch-mode) covers the rules, and
+[Custom Plugins](/cappa/custom-plugins#watch-support) covers teaching your own plugin the
 mapping.
 
 Two things watch mode deliberately does not do: it never clears `actual/` between
@@ -202,7 +202,7 @@ keeps your selection, so retrying is one click rather than a fresh round of sele
 
 | Flag | Description |
 | --- | --- |
-| `--port <port>` | Port to listen on. Defaults to [`review.port`](/configuration#reviewport); the next free port if it is taken. |
+| `--port <port>` | Port to listen on. Defaults to [`review.port`](/cappa/configuration#reviewport); the next free port if it is taken. |
 | `--strict-port` | Exit if the port is taken instead of moving to the next free one. |
 | `--host <host>` | Host to bind. Defaults to `127.0.0.1`; anything else requires a token. |
 | `--read-only` | Serve the report without capture, approval or any other mutation. |

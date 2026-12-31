@@ -1,11 +1,15 @@
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
+import starlightLinksValidator from "starlight-links-validator";
 
 export default defineConfig({
   site: "https://tim-richter.github.io",
   base: "/cappa",
   integrations: [
     starlight({
+      // Fails the build on a dead link. `base` is not added to links in
+      // Markdown, so they have to be written with it: `/cappa/cli`.
+      plugins: [starlightLinksValidator()],
       title: "Cappa",
       description:
         "Learn how to capture, review, and approve visual regressions with Cappa.",

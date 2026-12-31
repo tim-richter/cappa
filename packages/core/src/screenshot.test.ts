@@ -352,7 +352,7 @@ describe("ScreenshotTool retryScreenshot", () => {
     it("switch it to gmsd, whatever the threshold for pixels", async () => {
       const used = await compareWith({ threshold: 0.5 }, { type: "gmsd" });
       expect(used.pixel).toBeUndefined();
-      expect(used.gmsd).toMatchObject({ maxScore: 0.1, downsample: 0 });
+      expect(used.gmsd).toMatchObject({ maxScore: 0.05, downsample: 0 });
       expect(used.gmsd).not.toHaveProperty("threshold");
     });
 

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { relative } from "node:path";
+import type { Page } from "playwright-core";
 import { ScreenshotFileSystem } from "../filesystem";
 import { mapWithConcurrency } from "../mapWithConcurrency";
 import type { PluginTask } from "../plugin";
@@ -19,9 +20,11 @@ import {
   NO_WEB_SERVER_HINT,
 } from "../webServer/unreachable";
 import {
+  type BrowserOutcome,
   didScreenshotFail,
   filterTasks,
   getDeletedScreenshots,
+  mergeBrowserOutcomes,
   selectTasks,
   type TaskCapture,
   toTaskStatus,
@@ -51,8 +54,11 @@ export type CaptureRunnerOptions = {
    * or `close()` — browser lifetime belongs to the caller, so a long-lived
    * server can keep one browser warm across many runs while the CLI can keep
    * its init/close-per-run shape.
+   *
+   * Several of them capture every task once each, one after the other, and the
+   * task gets one result. Plugins discover with the first.
    */
-  screenshotTool: ScreenshotTool;
+  screenshotTool: ScreenshotTool | readonly ScreenshotTool[];
   plugins: RunnablePlugin[];
   /** Defaults to the screenshot tool's output directory. */
   outputDir?: string;
@@ -93,7 +99,9 @@ export type CaptureRunnerOptions = {
 export class CaptureRunner {
   readonly id: string;
 
+  /** The first of `screenshotTools`. */
   private readonly screenshotTool: ScreenshotTool;
+  private readonly screenshotTools: readonly ScreenshotTool[];
   private readonly plugins: RunnablePlugin[];
   private readonly outputDir: string;
   private readonly fileSystem: ScreenshotFileSystem;
@@ -134,19 +142,27 @@ export class CaptureRunner {
    * Which task captured each file of this run, by its name in lower case:
    * macOS and Windows keep one file for names that differ in case only.
    */
-  private readonly fileOwners = new Map<string, ScreenshotOrigin>();
+  private readonly fileOwners = new Map<
+    string,
+    { origin: ScreenshotOrigin; tool: ScreenshotTool }
+  >();
   /** What a task did to another's file, by the page it is running on. */
   private readonly overwritesByPage = new Map<unknown, string>();
   /** Screenshot name → the task that captured it, for the capture manifest. */
   private readonly capturedOrigins = new Map<string, ScreenshotOrigin>();
 
   constructor(options: CaptureRunnerOptions) {
-    this.screenshotTool = options.screenshotTool;
+    this.screenshotTools = [options.screenshotTool].flat();
+    const [first] = this.screenshotTools;
+    if (!first) {
+      throw new Error("CaptureRunner needs at least one ScreenshotTool");
+    }
+    this.screenshotTool = first;
     this.plugins = options.plugins;
-    this.outputDir = options.outputDir ?? options.screenshotTool.outputDir;
+    this.outputDir = options.outputDir ?? first.outputDir;
     this.fileSystem =
       options.fileSystem ??
-      options.screenshotTool.filesystem ??
+      first.filesystem ??
       new ScreenshotFileSystem(this.outputDir);
     this.id = options.id ?? randomUUID();
     this.now = options.now ?? (() => Date.now());
@@ -328,13 +344,17 @@ export class CaptureRunner {
    * tool, and a fake without the method should not fail a run.
    */
   private attachToolLogSink(): void {
-    this.screenshotTool.setLogSink?.((level, message, ...args) => {
-      this.log(level, message, ...args);
-    });
+    for (const tool of this.screenshotTools) {
+      tool.setLogSink?.((level, message, ...args) => {
+        this.log(level, message, ...args);
+      });
+    }
   }
 
   private detachToolLogSink(): void {
-    this.screenshotTool.setLogSink?.(null);
+    for (const tool of this.screenshotTools) {
+      tool.setLogSink?.(null);
+    }
   }
 
   /**
@@ -344,7 +364,13 @@ export class CaptureRunner {
    * without the method must not fail a run — it only loses the manifest.
    */
   private attachToolCaptureSink(): void {
-    this.screenshotTool.setCaptureSink?.((page, filename, details) => {
+    for (const tool of this.screenshotTools) {
+      this.attachCaptureSinkTo(tool);
+    }
+  }
+
+  private attachCaptureSinkTo(tool: ScreenshotTool): void {
+    tool.setCaptureSink?.((page, filename, details) => {
       const origin = this.taskByPage.get(page);
       if (!origin) {
         return;
@@ -355,14 +381,15 @@ export class CaptureRunner {
 
       const owner = this.fileOwners.get(name.toLowerCase());
       if (!owner) {
-        this.fileOwners.set(name.toLowerCase(), origin);
+        this.fileOwners.set(name.toLowerCase(), { origin, tool });
       } else if (
-        owner.taskId !== origin.taskId ||
-        owner.plugin !== origin.plugin
+        owner.tool !== tool ||
+        owner.origin.taskId !== origin.taskId ||
+        owner.origin.plugin !== origin.plugin
       ) {
         this.overwritesByPage.set(
           page,
-          `Screenshot "${name}" was already captured by task "${owner.taskId}" of ${owner.plugin}, and one of the two replaced the other. Give them different names.`,
+          `Screenshot "${name}" was already captured by task "${owner.origin.taskId}" of ${owner.origin.plugin}, and one of the two replaced the other. Give them different names.`,
         );
       }
 
@@ -382,7 +409,9 @@ export class CaptureRunner {
   }
 
   private detachToolCaptureSink(): void {
-    this.screenshotTool.setCaptureSink?.(null);
+    for (const tool of this.screenshotTools) {
+      tool.setCaptureSink?.(null);
+    }
     this.taskByPage.clear();
     this.capturesByPage.clear();
     this.fileOwners.clear();
@@ -562,7 +591,8 @@ export class CaptureRunner {
       );
 
       let completedTasks = 0;
-      const pageContexts = new Map<number, unknown>();
+      /** By browser and worker: a page is set up once. */
+      const pageContexts = new Map<string, unknown>();
 
       const results = await mapWithConcurrency(
         this.screenshotTool.concurrency,
@@ -571,16 +601,6 @@ export class CaptureRunner {
           if (this.controller.signal.aborted) {
             return undefined;
           }
-
-          const page = this.screenshotTool.getPageFromPool(workerIndex);
-
-          if (!pageContexts.has(workerIndex) && plugin.initPage) {
-            pageContexts.set(
-              workerIndex,
-              await plugin.initPage(page, this.screenshotTool),
-            );
-          }
-          const context = pageContexts.get(workerIndex);
 
           const record = this.taskRecords.get(task.id);
           if (record) {
@@ -595,39 +615,28 @@ export class CaptureRunner {
           });
 
           const taskStart = this.now();
-          // Claim the page for this task so the capture sink can attribute the
-          // files written during `execute` — including variants, whose
-          // filenames only the tool ever sees.
-          this.taskByPage.set(page, { taskId: task.id, plugin: plugin.name });
-          const captures = new Map<string, TaskCapture>();
-          this.capturesByPage.set(page, captures);
-          let result: unknown;
-          let overwrite: string | undefined;
-          try {
-            result = await plugin.execute(
-              task,
-              page,
-              this.screenshotTool,
-              context,
-            );
-          } finally {
-            this.taskByPage.delete(page);
-            this.capturesByPage.delete(page);
-            overwrite = this.overwritesByPage.get(page);
-            this.overwritesByPage.delete(page);
+          const outcomes: BrowserOutcome[] = [];
+          for (const [toolIndex, tool] of this.screenshotTools.entries()) {
+            const page = tool.getPageFromPool(workerIndex);
+            const key = `${toolIndex}:${workerIndex}`;
+            if (!pageContexts.has(key) && plugin.initPage) {
+              pageContexts.set(key, await plugin.initPage(page, tool));
+            }
+            outcomes.push({
+              browser: tool.browserType,
+              result: await this.executeTask(
+                plugin,
+                task,
+                tool,
+                page,
+                pageContexts.get(key),
+              ),
+            });
           }
+          const result = mergeBrowserOutcomes(outcomes);
           const durationMs = this.now() - taskStart;
 
           completedTasks++;
-
-          result = withCaptureOutcome(this.explainTaskError(result), [
-            ...captures.values(),
-          ]);
-          // Neither comparison can be trusted: one of them describes a file
-          // that is no longer there.
-          if (overwrite) {
-            result = withTaskError(result, overwrite);
-          }
 
           const failed = didScreenshotFail(result);
           const status = toTaskStatus(result);
@@ -672,6 +681,39 @@ export class CaptureRunner {
         failed: pluginHasFailure,
       });
     }
+  }
+
+  /** Run one task in one browser, and judge it by what it captured there. */
+  private async executeTask(
+    plugin: RunnablePlugin,
+    task: PluginTask,
+    tool: ScreenshotTool,
+    page: Page,
+    context: unknown,
+  ): Promise<unknown> {
+    // Claim the page for this task so the capture sink can attribute the files
+    // written during `execute` — including variants, whose filenames only the
+    // tool ever sees.
+    this.taskByPage.set(page, { taskId: task.id, plugin: plugin.name });
+    const captures = new Map<string, TaskCapture>();
+    this.capturesByPage.set(page, captures);
+    let result: unknown;
+    let overwrite: string | undefined;
+    try {
+      result = await plugin.execute(task, page, tool, context);
+    } finally {
+      this.taskByPage.delete(page);
+      this.capturesByPage.delete(page);
+      overwrite = this.overwritesByPage.get(page);
+      this.overwritesByPage.delete(page);
+    }
+
+    result = withCaptureOutcome(this.explainTaskError(result), [
+      ...captures.values(),
+    ]);
+    // Neither comparison can be trusted: one of them describes a file that is
+    // no longer there.
+    return overwrite ? withTaskError(result, overwrite) : result;
   }
 
   /**

@@ -126,6 +126,7 @@ export default defineConfig({
     viewport: { width: 1920, height: 1080 },
   },
   review: { theme: 'light' },    // 'light' | 'dark'
+  browser: { instances: [{ browser: 'chromium' }] }, // several: the others add @<browser> to their names (button@firefox.png)
   plugins: [cappaPluginStorybook({ url: 'http://localhost:6006' })],
   onFail: async (failingScreenshots) => { /* upload, notify, etc. */ },
 });
@@ -221,6 +222,7 @@ install commands in `apps/docs` (quickstart, storybook, pages, upgrading).
 
 ### Documentation
 - Update `apps/docs` when making changes or adding features to any public package
+- Links between docs pages include the base: `/cappa/cli#cappa-approve`. The docs build fails on a dead one
 
 ### PR Conventions
 - Title must follow **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, etc.)

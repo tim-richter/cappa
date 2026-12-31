@@ -38,7 +38,12 @@ describe("validateConfig", () => {
       browser: {
         provider: { name: "playwright", options: {} },
         headless: true,
-        instances: [{ browser: "chromium" }],
+        instances: [
+          {
+            browser: "chromium",
+            provider: { name: "playwright", options: {} },
+          },
+        ],
       },
       review: { theme: "dark", port: 1, browserIdleTimeout: 0 },
     };
