@@ -111,7 +111,7 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(1);
-      expect(result[0]?.data.story.id).toBe("button--primary");
+      expect(result[0]?.data?.story.id).toBe("button--primary");
     });
 
     it("should include stories when predicate matches by id prefix", async () => {
@@ -122,7 +122,7 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(2);
-      expect(result.map((r) => r.data.story.id)).toEqual([
+      expect(result.map((r) => r.data?.story.id)).toEqual([
         "button--primary",
         "button--secondary",
       ]);
@@ -136,7 +136,7 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(2);
-      expect(result.map((r) => r.data.story.id)).toEqual([
+      expect(result.map((r) => r.data?.story.id)).toEqual([
         "button--primary",
         "button--secondary",
       ]);
@@ -150,7 +150,7 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(1);
-      expect(result[0]?.data.story.id).toBe("button--primary");
+      expect(result[0]?.data?.story.id).toBe("button--primary");
     });
 
     it("should include stories when predicate matches by filePath", async () => {
@@ -161,7 +161,7 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(2);
-      expect(result.map((r) => r.data.story.id)).toEqual([
+      expect(result.map((r) => r.data?.story.id)).toEqual([
         "button--primary",
         "button--secondary",
       ]);
@@ -176,7 +176,7 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(4);
-      expect(result.map((r) => r.data.story.id)).toEqual([
+      expect(result.map((r) => r.data?.story.id)).toEqual([
         "button--primary",
         "button--secondary",
         "input--default",
@@ -192,7 +192,7 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(2);
-      expect(result.map((r) => r.data.story.id)).toEqual([
+      expect(result.map((r) => r.data?.story.id)).toEqual([
         "button--primary",
         "input--default",
       ]);
@@ -208,7 +208,7 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(5);
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--primary",
       );
     });
@@ -221,10 +221,10 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(4);
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--primary",
       );
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--secondary",
       );
     });
@@ -237,10 +237,10 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(4);
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--primary",
       );
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--secondary",
       );
     });
@@ -253,7 +253,7 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(5);
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--primary",
       );
     });
@@ -266,10 +266,10 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(4);
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--primary",
       );
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--secondary",
       );
     });
@@ -283,7 +283,7 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(2);
-      expect(result.map((r) => r.data.story.id)).toEqual([
+      expect(result.map((r) => r.data?.story.id)).toEqual([
         "card--basic",
         "card--advanced",
       ]);
@@ -300,10 +300,10 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(4);
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--primary",
       );
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--secondary",
       );
     });
@@ -317,7 +317,7 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(1);
-      expect(result[0]?.data.story.id).toBe("input--default");
+      expect(result[0]?.data?.story.id).toBe("input--default");
     });
   });
 
@@ -380,7 +380,7 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(1);
-      expect(result[0]?.data.story.id).toBe(
+      expect(result[0]?.data?.story.id).toBe(
         "special--with-dots.and-brackets[test]",
       );
     });
@@ -633,7 +633,7 @@ describe("console logging configuration", () => {
 
     // The clash counts although the other story is not selected, so the name
     // does not depend on the selection.
-    expect(tasks.map(({ data }) => data.filename)).toEqual([
+    expect(tasks.map(({ data }) => data?.filename)).toEqual([
       "button/button--with-icon.png",
     ]);
   });
@@ -1164,7 +1164,7 @@ describe("cappaPluginStorybook - execute", () => {
       },
       createMockPage(),
       screenshotTool,
-      { latchMap: makeAutoResolveLatchMap() },
+      { latchMap: makeAutoResolveLatchMap() as any },
     );
 
     expect(result).toMatchObject({ success: false, isNew: true });

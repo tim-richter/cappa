@@ -179,14 +179,33 @@ function createLatch<T>() {
   return { p, resolve };
 }
 
+/** What `discover` hands to `execute` for each story. */
+type StoryTaskData = {
+  story: StorybookStory;
+  filename?: string;
+};
+
+/** What a page keeps between the stories captured on it. */
+type StoryPageContext = {
+  /** By story id: resolves with the parameters the story reports. */
+  latchMap: Map<string, ParametersLatch>;
+};
+
+type ParametersLatch = {
+  p: Promise<ScreenshotOptionsStorybook>;
+  resolve: (v: ScreenshotOptionsStorybook) => void;
+};
+
 /**
  * Storybook Plugin for Cappa
  * Fetches stories from a running Storybook server and takes screenshots of each story.
  * Supports includeStories and excludeStories predicate functions for filtering.
  */
-export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
-  options,
-) => {
+export const cappaPluginStorybook: Plugin<
+  StorybookPluginOptions,
+  StoryTaskData,
+  StoryPageContext
+> = (options) => {
   // Thrown while the config loads, not once a capture has started.
   for (const [before, now] of Object.entries(RENAMED_OPTIONS)) {
     if (options && before in options) {
@@ -314,13 +333,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
     initPage: async (page, screenshotTool) => {
       const logger = getLogger();
 
-      const latchMap = new Map<
-        string,
-        {
-          p: Promise<ScreenshotOptionsStorybook>;
-          resolve: (v: ScreenshotOptionsStorybook) => void;
-        }
-      >();
+      const latchMap = new Map<string, ParametersLatch>();
 
       await page.exposeFunction(
         "__cappa_parameters",
@@ -336,7 +349,8 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
 
     // Phase 2: Execute single story
     execute: async (task, page, screenshotTool, context) => {
-      const { url, data } = task;
+      const { url } = task;
+      const data = task.data as StoryTaskData;
       const { story } = data;
       const logger = getLogger();
       const { storybook: defaultStorybookOptions } = options || {};
@@ -472,7 +486,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
         const toLocatorMask = (mask?: string[]) =>
           mask?.map((selector) => page.locator(selector));
 
-        const filename: string = data.filename ?? buildFilename(story);
+        const filename = data.filename ?? buildFilename(story);
 
         // Convert variants to the new format with URLs
         const variantsWithUrls: ScreenshotVariantWithUrl[] = [];

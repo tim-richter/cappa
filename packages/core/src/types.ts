@@ -212,7 +212,7 @@ export type UserConfig = {
    * An array of Cappa plugins used for generation.
    * Each plugin may have additional configurable options (defined within the plugin itself).
    */
-  plugins?: Array<Plugin | PluginDef>;
+  plugins?: Array<Plugin<any, any, any> | PluginDef<any, any>>;
   /**
    * Server(s) cappa starts before capturing and stops when it is done — the
    * app the plugins point at. Several entries start in parallel, and all must

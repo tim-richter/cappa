@@ -87,13 +87,13 @@ Thin wrapper around `consola`. Call `initLogger(level)` once (CLI does this in t
 A plugin is a factory function matching:
 
 ```ts
-type Plugin<Config = any> = (config?: Config) => PluginDef;
+type Plugin<Config, TData, TContext> = (config?: Config) => PluginDef<TData, TContext>;
 
-type PluginDef<TResult, TContext, TData> = {
+type PluginDef<TData, TContext> = { // both `unknown` when left out
   name: string;
   description: string;
   discover: (screenshotTool: ScreenshotTool) => Promise<PluginTask<TData>[]>;
-  execute: (task, page, screenshotTool, context) => Promise<TResult>;
+  execute: (task, page, screenshotTool, context) => Promise<PluginCaptureResult | void>;
   initPage?: (page, screenshotTool) => Promise<TContext>; // called once per page before tasks
 };
 ```

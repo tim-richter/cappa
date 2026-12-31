@@ -1,7 +1,6 @@
 import path from "node:path";
 import {
   type LocalEngineOptions,
-  type RunnablePlugin,
   resolveBrowserConfig,
 } from "@cappa/core/internal";
 import type { ResolvedUserConfig } from "./getConfig";
@@ -28,7 +27,7 @@ export function configToEngineOptions(
 ): LocalEngineOptions {
   return {
     outputDir: path.resolve(config.outputDir),
-    plugins: (config.plugins || []) as unknown as RunnablePlugin[],
+    plugins: config.plugins ?? [],
     diff: config.diff,
     retries: config.retries,
     concurrency: config.concurrency,

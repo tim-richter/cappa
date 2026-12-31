@@ -38,7 +38,9 @@ import {
  * });
  * ```
  */
-export const cappaPluginPages: Plugin<PagesPluginOptions> = (options) => {
+export const cappaPluginPages: Plugin<PagesPluginOptions, PageEntry> = (
+  options,
+) => {
   return {
     name: "PagesPlugin",
     description: "Takes screenshots of a list of URLs",

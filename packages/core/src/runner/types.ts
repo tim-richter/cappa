@@ -271,14 +271,14 @@ export type RunEventListener = (event: RunEvent) => void;
 export type RunnablePlugin = {
   name: string;
   description?: string;
-  discover: (screenshotTool: any) => Promise<PluginTask[]>;
+  discover: (screenshotTool: any) => Promise<PluginTask<any>[]>;
   execute: (
-    task: PluginTask,
+    task: PluginTask<any>,
     page: any,
     screenshotTool: any,
     context: any,
   ) => Promise<unknown>;
   initPage?: (page: any, screenshotTool: any) => Promise<unknown>;
   /** How this plugin maps a changed file onto tasks. Absent means "cannot". */
-  watch?: PluginWatch;
+  watch?: PluginWatch<any>;
 };

@@ -107,7 +107,6 @@ import {
 import type {
   Plugin,
   PluginDef,
-  PluginFunction,
   PluginTask,
   PluginWatch,
   PluginWatchResolve,
@@ -294,7 +293,6 @@ export {
   type Plugin,
   type PluginCaptureResult,
   type PluginDef,
-  type PluginFunction,
   type PluginInfo,
   type PluginTask,
   type PluginWatch,

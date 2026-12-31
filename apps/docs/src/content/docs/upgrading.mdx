@@ -87,6 +87,11 @@ differences, try lowering them again.
   else, such as `compareImages` or `new ScreenshotTool()`, moved to `@cappa/core/internal`, which can
   change in any release. If you publish a plugin, avoid it.
 - List `@cappa/core` as a peer dependency.
+- The plugin types are stricter. `PluginDef<TResult, TContext, TData>` is now `PluginDef<TData, TContext>`,
+  and both are `unknown` instead of `any` when you leave them out. `Plugin` takes them too:
+  `Plugin<Options, TData, TContext>`. What `execute` returns has to fit `PluginCaptureResult`, or be
+  nothing. `PluginFunction` is gone. See
+  [Options, task data and page context](/cappa/custom-plugins#options-task-data-and-page-context).
 - Cappa decides from the screenshots whether a task passed, whatever `execute` returns. Return
   `{ error: 'message' }` to fail a task for a reason of your own. See
   [Custom plugins](/cappa/custom-plugins).
