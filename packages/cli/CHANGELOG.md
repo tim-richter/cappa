@@ -1,5 +1,62 @@
 # @cappa/cli
 
+## 1.0.0-rc.0
+
+### Major Changes
+
+- b092cd5: **Breaking:** `@cappa/core` only exports what a config or a custom plugin needs: `defineConfig`, `playwright`, `attachConsoleLogging` and the types. The capture engine, comparison, file system and everything else moved to `@cappa/core/internal`, which can change in any release. `ScreenshotTool` is still exported as a type.
+- b092cd5: **Breaking:** `--filter` works the same in `cappa capture` and `cappa approve`. A pattern that is exactly an id or name selects only that one; otherwise it is a glob if it has glob characters, and part of the id or name if not. Case is ignored. `capture` takes several patterns, and `approve` also matches task ids, so `cappa approve` with the filter of a capture approves what it captured. `approve` no longer matches the path of the image file.
+  
+  Both commands exit 1 when nothing matches, so a typo in a filter does not pass as a green run.
+- b092cd5: **Breaking:** unknown options in `cappa.config.ts` are an error, with a suggestion for typos: `unknown option "diff.treshold", did you mean "threshold"?` They used to be ignored, which left the default in place unnoticed. `retries` and `concurrency` have to be whole numbers of at least 0 and 1.
+
+### Minor Changes
+
+- 9f3bf0c: Stop `cappa approve` from deleting baselines that were merely not captured: on a fresh checkout, after a filtered run, or when a story or page failed with an error. A screenshot is now only `deleted` when a capture run established that it is gone. `approve`, `status` and `agent check` warn about the other baselines without a capture, and `status` and `agent check` still exit 1 for them. A filtered capture on a fresh checkout no longer fails because of the screenshots it left out.
+- d00aeaf: Store the OS and browser build a screenshot was rendered with in its PNG. When a screenshot fails against a baseline rendered somewhere else, the capture output, `cappa status` and the review UI now say so. Matching baselines are not rewritten.
+- 179c75b: Declare the Node.js version Cappa needs: 22.12 or newer. Older versions already crashed on startup; the CLI now says why.
+- 598c53b: Capture with several browsers in one run: `browser.instances` takes more than one entry. The first browser keeps the names of its screenshots, so existing baselines stay valid, and the others add their own name, such as `button/primary@firefox.png`. An entry can have its own `provider`, for launch options that only fit one browser.
+
+### Patch Changes
+
+- d00aeaf: Mask every element with a `data-cappa-mask` attribute, without listing a selector. The agent skill's `MASKING.md` covers it, and its example for a page's own `mask` now puts it under `options`, where it takes effect.
+- 1ae412d: A command that fails, for example because no `cappa.config.ts` exists, now prints the error message and exits with code 1 instead of dumping a Node stack trace. Use `--log-level 4` to see the stack.
+- 179c75b: Security: enforce the access token everywhere. With a token set, screenshot images were served without it, and a specially encoded URL could reach the API without it too, capture and approval included. Update if you expose `cappa review` or `cappa serve` beyond your own machine. The review UI keeps working as before; scripts that fetch images have to send the token.
+- 9f3bf0c: Fail a run when a variant changed or is new. `cappa capture` only looked at a story's own screenshot, so a regression in a variant exited 0, also with `--ci` and `--json`. Whether a task passed now follows from every screenshot it took, for every plugin and whatever its `execute` returns, and the failure report names the screenshots. CI runs that passed despite a changed variant will start to fail: review and approve those variants.
+- Updated dependencies [9f3bf0c]
+- Updated dependencies [8f2d60d]
+- Updated dependencies [5e1ae37]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [b092cd5]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [3a234bd]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [29bbecc]
+- Updated dependencies [598c53b]
+- Updated dependencies [b092cd5]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [5e1ae37]
+- Updated dependencies [b2b80cc]
+- Updated dependencies [472bdea]
+- Updated dependencies [3a234bd]
+- Updated dependencies [b092cd5]
+- Updated dependencies [b092cd5]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [179c75b]
+- Updated dependencies [b092cd5]
+- Updated dependencies [598c53b]
+- Updated dependencies [44f16b4]
+- Updated dependencies [b092cd5]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [179c75b]
+- Updated dependencies [9f3bf0c]
+- Updated dependencies [d00aeaf]
+  - @cappa/core@1.0.0-rc.0
+  - @cappa/config@1.0.0-rc.0
+  - @cappa/server@1.0.0-rc.0
+  - @cappa/client@1.0.0-rc.0
+  - @cappa/logger@1.0.0-rc.0
+
 ## 0.21.1
 
 ### Patch Changes

@@ -1,5 +1,55 @@
 # @cappa/plugin-storybook
 
+## 1.0.0-rc.0
+
+### Major Changes
+
+- b092cd5: **Breaking:** `@cappa/core` is a peer dependency, so a plugin uses the one the project's `cappa.config.ts` imports instead of bringing its own. Projects that import `defineConfig` from it already have it installed.
+- b092cd5: **Breaking:** the `storybookUrl` option is now called `url`. The old name fails with an error that says so.
+
+### Minor Changes
+
+- 3a234bd: Stop screenshots from silently overwriting each other when their names come out the same.
+  
+  - Storybook: stories whose names clash ("With Icon" and "WithIcon") or have no ASCII letters or digits in the name or a part of the title ("日本語") are now named by their story id, e.g. `forms/input/forms-input--with-icon.png`. Their baselines have to be approved again; all other names stay the same.
+  - Pages: `capture` stops with an error when two pages would share a file, for example because their URLs only differ in the query string. Give each its own `name`. Names in other scripts now work.
+  - Variants and custom plugins: a task fails when two of its variants, or two tasks, would be saved as the same file. Names that only differ in case count as the same.
+- 179c75b: Declare the Node.js version Cappa needs: 22.12 or newer. Older versions already crashed on startup; the CLI now says why.
+- 3a234bd: Load every story at the viewport it is captured at. A story used to load at the viewport of whichever story was captured before it and was resized afterwards, so a component that reads the width on mount could look different depending on the order. A story with its own `viewport` is now loaded a second time at that size. Baselines of such stories can change.
+- d00aeaf: Fix `defaultViewport`, which was documented but had no effect. If you have it set, stories without their own `viewport` are now captured at that size instead of `screenshot.viewport`, so their baselines need approving again; remove the option to keep them as they are.
+- d00aeaf: Add `wait: { waitForNetworkIdle, waitForSelector, waitForTimeout }` to the plugin options, stories and variants. It replaces the plugin's documented `waitForSelector` and `waitForTimeout` options, which had no effect and now fail with an error that names the new ones.
+
+### Patch Changes
+
+- d00aeaf: Wait for a story's play function before capturing each variant. Only the story's own screenshot waited for it, so a variant could be captured halfway through; approve the affected variants again.
+- d00aeaf: Load a variant with its own `viewport` at that size, instead of loading it at the story's size and resizing right before the screenshot. Components that read the width on mount now show the right layout, and the waits cover it. Affected variants need approving again.
+- Updated dependencies [9f3bf0c]
+- Updated dependencies [8f2d60d]
+- Updated dependencies [5e1ae37]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [b092cd5]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [3a234bd]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [29bbecc]
+- Updated dependencies [598c53b]
+- Updated dependencies [b092cd5]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [5e1ae37]
+- Updated dependencies [b2b80cc]
+- Updated dependencies [3a234bd]
+- Updated dependencies [b092cd5]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [179c75b]
+- Updated dependencies [b092cd5]
+- Updated dependencies [598c53b]
+- Updated dependencies [b092cd5]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [9f3bf0c]
+- Updated dependencies [d00aeaf]
+  - @cappa/core@1.0.0-rc.0
+  - @cappa/logger@1.0.0-rc.0
+
 ## 0.14.1
 
 ### Patch Changes

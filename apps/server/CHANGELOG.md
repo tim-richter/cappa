@@ -1,5 +1,49 @@
 # @cappa/server
 
+## 1.0.0-rc.0
+
+### Major Changes
+
+- b092cd5: **Breaking:** `@cappa/core` only exports what a config or a custom plugin needs: `defineConfig`, `playwright`, `attachConsoleLogging` and the types. The capture engine, comparison, file system and everything else moved to `@cappa/core/internal`, which can change in any release. `ScreenshotTool` is still exported as a type.
+
+### Minor Changes
+
+- d00aeaf: Store the OS and browser build a screenshot was rendered with in its PNG. When a screenshot fails against a baseline rendered somewhere else, the capture output, `cappa status` and the review UI now say so. Matching baselines are not rewritten.
+- 179c75b: Declare the Node.js version Cappa needs: 22.12 or newer. Older versions already crashed on startup; the CLI now says why.
+- 179c75b: Security: enforce the access token everywhere. With a token set, screenshot images were served without it, and a specially encoded URL could reach the API without it too, capture and approval included. Update if you expose `cappa review` or `cappa serve` beyond your own machine. The review UI keeps working as before; scripts that fetch images have to send the token.
+
+### Patch Changes
+
+- 472bdea: The list view of the review UI now has a checkbox per row in select mode, as the grid view does.
+  Screenshot names stay links to the screenshot instead of toggling the selection.
+- 44f16b4: The split view divider in the review UI can be moved with the keyboard: arrow keys step it, `Home` and `End` jump to either end, and screen readers get its position. Arrow keys on a focused split or overlay slider no longer also switch to another screenshot.
+- Updated dependencies [9f3bf0c]
+- Updated dependencies [8f2d60d]
+- Updated dependencies [5e1ae37]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [b092cd5]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [3a234bd]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [29bbecc]
+- Updated dependencies [598c53b]
+- Updated dependencies [b092cd5]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [5e1ae37]
+- Updated dependencies [b2b80cc]
+- Updated dependencies [3a234bd]
+- Updated dependencies [b092cd5]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [179c75b]
+- Updated dependencies [b092cd5]
+- Updated dependencies [598c53b]
+- Updated dependencies [b092cd5]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [9f3bf0c]
+- Updated dependencies [d00aeaf]
+  - @cappa/core@1.0.0-rc.0
+  - @cappa/protocol@1.0.0-rc.0
+
 ## 0.11.2
 
 ### Patch Changes

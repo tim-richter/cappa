@@ -1,5 +1,48 @@
 # @cappa/core
 
+## 1.0.0-rc.0
+
+### Major Changes
+
+- b092cd5: **Breaking:** `@cappa/core` only exports what a config or a custom plugin needs: `defineConfig`, `playwright`, `attachConsoleLogging` and the types. The capture engine, comparison, file system and everything else moved to `@cappa/core/internal`, which can change in any release. `ScreenshotTool` is still exported as a type.
+- 598c53b: **Breaking:** the default `maxScore` of `diff: { type: "gmsd" }` is `0.05` instead of `0.1`. Set `maxScore: 0.1` to keep the old limit.
+- b092cd5: **Breaking:** the `threshold` of `diff: { type: "gmsd" }` is now called `maxScore`, as it limits the score of the whole image and not, like the `threshold` of `"pixel"`, how much a single pixel may differ. The old name fails with an error that says so.
+- b092cd5: **Breaking:** `--filter` works the same in `cappa capture` and `cappa approve`. A pattern that is exactly an id or name selects only that one; otherwise it is a glob if it has glob characters, and part of the id or name if not. Case is ignored. `capture` takes several patterns, and `approve` also matches task ids, so `cappa approve` with the filter of a capture approves what it captured. `approve` no longer matches the path of the image file.
+  
+  Both commands exit 1 when nothing matches, so a typo in a filter does not pass as a green run.
+- b092cd5: **Breaking:** `retries` is now the number of attempts after the first one, and `0` works: it compares once. It used to be the total number of attempts, and `0` meant the default. The default is now `1`, which makes the same two attempts as before. Lower your own setting by one to keep its behaviour.
+
+### Minor Changes
+
+- 9f3bf0c: Stop `cappa approve` from deleting baselines that were merely not captured: on a fresh checkout, after a filtered run, or when a story or page failed with an error. A screenshot is now only `deleted` when a capture run established that it is gone. `approve`, `status` and `agent check` warn about the other baselines without a capture, and `status` and `agent check` still exit 1 for them. A filtered capture on a fresh checkout no longer fails because of the screenshots it left out.
+- d00aeaf: Mask every element with a `data-cappa-mask` attribute, without listing a selector. The agent skill's `MASKING.md` covers it, and its example for a page's own `mask` now puts it under `options`, where it takes effect.
+- d00aeaf: Add `deterministic: true | { time, seed }`: a fixed `Date` (in UTC) and seeded `Math.random()` and `crypto.randomUUID()` on every page load, so relative dates and random placeholders stop failing the diff. Off by default.
+- d00aeaf: Launch Chromium with `--disable-lcd-text`, `--font-render-hinting=none` and `--disable-skia-runtime-opts`, so text no longer renders differently depending on the machine's font settings. Baselines approved on a machine with subpixel text may need approving again. Turn it off with `playwright({ hardenRendering: false })`.
+- 5e1ae37: Fix `diff.includeAA`, which did the opposite of what it documents. With the default `includeAA: false`, anti-aliased pixels are now detected and ignored, so sub-pixel differences in fonts and rounded shapes no longer fail a screenshot. With `includeAA: true` they are now counted, so comparisons get stricter than before. Pixel counts can change either way; if you tuned `maxDiffPixels` or `maxDiffPercentage` around the old counts, check whether they are still needed.
+- 3a234bd: Stop screenshots from silently overwriting each other when their names come out the same.
+  
+  - Storybook: stories whose names clash ("With Icon" and "WithIcon") or have no ASCII letters or digits in the name or a part of the title ("日本語") are now named by their story id, e.g. `forms/input/forms-input--with-icon.png`. Their baselines have to be approved again; all other names stay the same.
+  - Pages: `capture` stops with an error when two pages would share a file, for example because their URLs only differ in the query string. Give each its own `name`. Names in other scripts now work.
+  - Variants and custom plugins: a task fails when two of its variants, or two tasks, would be saved as the same file. Names that only differ in case count as the same.
+- d00aeaf: Store the OS and browser build a screenshot was rendered with in its PNG. When a screenshot fails against a baseline rendered somewhere else, the capture output, `cappa status` and the review UI now say so. Matching baselines are not rewritten.
+- 179c75b: Declare the Node.js version Cappa needs: 22.12 or newer. Older versions already crashed on startup; the CLI now says why.
+- 598c53b: Capture with several browsers in one run: `browser.instances` takes more than one entry. The first browser keeps the names of its screenshots, so existing baselines stay valid, and the others add their own name, such as `button/primary@firefox.png`. An entry can have its own `provider`, for launch options that only fit one browser.
+- d00aeaf: Add `wait: { waitForNetworkIdle, waitForSelector, waitForTimeout }` to the plugin options, stories and variants. It replaces the plugin's documented `waitForSelector` and `waitForTimeout` options, which had no effect and now fail with an error that names the new ones.
+- 9f3bf0c: Fail a run when a variant changed or is new. `cappa capture` only looked at a story's own screenshot, so a regression in a variant exited 0, also with `--ci` and `--json`. Whether a task passed now follows from every screenshot it took, for every plugin and whatever its `execute` returns, and the failure report names the screenshots. CI runs that passed despite a changed variant will start to fail: review and approve those variants.
+
+### Patch Changes
+
+- 8f2d60d: Update the diff engine to `@blazediff/core-native` 8 and `@blazediff/gmsd` 2. Comparisons are faster, most of all for screenshots whose size changed, and diff images are smaller. Pixel counts and GMSD scores do not change.
+- 5e1ae37: Diff images are now compressed. The diff of a 1920x10297 full-page screenshot goes from 79 MB to under 1 MB, which makes the review UI and CI artifacts much lighter.
+- d00aeaf: Fix `launchOptions.args` being silently ignored with `playwright({ container })` on Playwright 1.60 and newer. The container's server now runs with `--unsafe`, behind a random path so that only cappa can use it; a new container replaces the running one (`cappa browser down` removes old ones). With `connectOptions.wsEndpoint`, cappa now warns when the server dropped launch arguments.
+- 3a234bd: Wait the configured `delay` before the first comparison too. It was only applied from the first retry on, so a page that needed it always failed its first attempt, and could fail for good.
+- 29bbecc: `diff.fastBufferCheck` (on by default) now does what it documents: a screenshot that is byte-for-byte the same as its baseline passes without a pixel comparison. The option was previously accepted but ignored.
+- b2b80cc: Update `@blazediff/interpret-native` to 7. Interpretation results do not change.
+- b092cd5: A story, page or variant with `diff: { type: "pixel" }` is compared by pixels when the config says `"gmsd"`. The type used to be ignored. Switching the type either way starts from the defaults of that type instead of taking over the config's numbers for the other one.
+- d00aeaf: Load a variant with its own `viewport` at that size, instead of loading it at the story's size and resizing right before the screenshot. Components that read the width on mount now show the right layout, and the waits cover it. Affected variants need approving again.
+- Updated dependencies [179c75b]
+  - @cappa/logger@1.0.0-rc.0
+
 ## 0.22.0
 
 ### Minor Changes
