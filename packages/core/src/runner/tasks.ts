@@ -123,6 +123,65 @@ export const withTaskError = (result: unknown, error: string): unknown => {
     : ({ ...typed, success: false, error } satisfies PluginCaptureResult);
 };
 
+/** What a task came to in one browser. */
+export type BrowserOutcome = { browser: string; result: unknown };
+
+const toMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+/**
+ * One result for a task that ran in several browsers: it passed when it passed
+ * in all of them.
+ */
+export const mergeBrowserOutcomes = (
+  outcomes: readonly BrowserOutcome[],
+): unknown => {
+  const results = outcomes.map(({ result }) => result);
+  if (results.length <= 1) {
+    return results[0];
+  }
+
+  const typed = results.map((result) =>
+    isObject(result) ? (result as PluginCaptureResult) : {},
+  );
+  const shown =
+    results.find(didScreenshotFail) ??
+    results.find((_, index) => typed[index]?.skipped !== true) ??
+    results[0];
+
+  const errors = outcomes.flatMap(({ browser }, index) => {
+    const error = typed[index]?.error;
+    return error == null ? [] : [{ browser, message: toMessage(error) }];
+  });
+  if (errors.length > 0) {
+    const messages = new Set(errors.map(({ message }) => message));
+    return {
+      ...(shown as PluginCaptureResult),
+      success: false,
+      // The app being down is not about a browser: said once, the report can
+      // still collapse it over all tasks.
+      error:
+        errors.length === outcomes.length && messages.size === 1
+          ? errors[0]?.message
+          : errors
+              .map(({ browser, message }) => `${browser}: ${message}`)
+              .join("\n"),
+    } satisfies PluginCaptureResult;
+  }
+
+  const failedScreenshots = typed.flatMap(
+    (result) => result.failedScreenshots ?? [],
+  );
+  if (failedScreenshots.length === 0) {
+    return shown;
+  }
+  return {
+    ...(shown as PluginCaptureResult),
+    isNew: failedScreenshots.every(({ status }) => status === "new"),
+    failedScreenshots,
+  } satisfies PluginCaptureResult;
+};
+
 /** Restrict `tasks` to those whose id matches `filter` — see `matchFilter`. */
 export function filterTasks(tasks: PluginTask[], filter: Filter): PluginTask[] {
   return matchFilter(tasks, filter, (task) => [task.id]);

@@ -504,17 +504,30 @@ test("does not include CDP credentials in debug configuration output", async () 
   expect(JSON.stringify(logged)).not.toContain(endpointURL);
 });
 
-test("rejects more than one browser instance", async () => {
-  await expect(
-    getConfig({
-      config: defineConfig({
-        browser: {
-          instances: [{ browser: "chromium" }, { browser: "firefox" }] as never,
-        },
-      }),
-      filepath: "./cappa.config.ts",
+test("keeps the credentials of a browser's own provider out of the log", async () => {
+  const endpointURL = "wss://browser.example/devtools?token=secret";
+
+  const config = await getConfig({
+    config: defineConfig({
+      browser: {
+        instances: [
+          {
+            browser: "chromium",
+            provider: {
+              name: "playwright",
+              options: { cdpOptions: { endpointURL } },
+            },
+          },
+          { browser: "firefox" },
+        ],
+      },
     }),
-  ).rejects.toThrow(/exactly one entry/);
+    filepath: "./cappa.config.ts",
+  });
+
+  expect(config.browser.instances).toHaveLength(2);
+  expect(debugMock.mock.lastCall?.[1]).toContain("firefox");
+  expect(debugMock.mock.lastCall?.[1]).not.toContain("secret");
 });
 
 test("gives gmsd a default limit", async () => {

@@ -1,3 +1,4 @@
+import { initLogger } from "@cappa/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("node:fs/promises", () => ({
@@ -19,6 +20,7 @@ import { collectScreenshots } from "../screenshots/collectScreenshots";
 import type { Screenshot } from "../types";
 import type { ResolvedWebServerConfig } from "../webServer";
 import { OutputTail, type ProcessExit } from "../webServer/process";
+import type { BrowserSet } from "./BrowserSet";
 import { LocalEngine } from "./LocalEngine";
 import {
   ENGINE_ERROR_CODES,
@@ -1031,6 +1033,32 @@ describe("LocalEngine web servers", () => {
     expect(String(detail.failures[0]?.result.error)).toContain(
       "add a `webServer` entry to cappa.config.ts",
     );
+    await engine.close();
+  });
+});
+
+describe("LocalEngine browsers", () => {
+  it("builds one tool per configured browser, the first without a suffix", async () => {
+    initLogger(0);
+    const engine = new LocalEngine({
+      outputDir,
+      plugins: [],
+      browser: { instances: [{ browser: "webkit" }, { browser: "firefox" }] },
+    });
+
+    const { tools } = (
+      engine as unknown as { buildBrowsers: () => BrowserSet }
+    ).buildBrowsers();
+
+    expect(
+      tools.map(({ browserType, filenameSuffix }) => [
+        browserType,
+        filenameSuffix,
+      ]),
+    ).toEqual([
+      ["webkit", ""],
+      ["firefox", "@firefox"],
+    ]);
     await engine.close();
   });
 });

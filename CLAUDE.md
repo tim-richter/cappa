@@ -57,6 +57,7 @@ Main parts:
 - `resolveDeterministic` — `deterministic` config (`src/deterministic.ts`): fixed `Date`, seeded `Math.random`/`crypto.randomUUID`, UTC. Uses `clock.setFixedTime`, not `clock.install`: the plugins' settle waits need `performance.now()` to run
 - `RENDER_HARDENING_ARGS` / `resolveLaunchOptions` — Chromium switches added to every launch unless `playwright({ hardenRendering: false })`
 - `playwright` / `resolveBrowserConfig` — the `browser.provider` factory and its defaults/validation (`src/playwright.ts`, also the `@cappa/core/playwright` subpath)
+- `toBrowserRuns` / `BrowserSet` — several `browser.instances`: one `ScreenshotTool` per browser, started and stopped as one (`engine/BrowserSet.ts`). `CaptureRunner` runs a task in each in turn and merges the outcomes (`mergeBrowserOutcomes`), so a task keeps one record. `ScreenshotTool` adds the `@<browser>` suffix itself where it writes files; plugins never see it
 - `ensurePlaywrightContainer` / `removePlaywrightContainers` — `playwright({ container })` (`src/container.ts`): starts or reuses the official Playwright image through a configurable container CLI (docker/podman/nerdctl), mounting the host's `playwright-core` as the server so versions always match. `container.build` builds the image from a Dockerfile first (`buildPlaywrightImage`, rebuilt only when its tag's hash changes); `readyTimeout` starts once the image exists. The server runs with `--unsafe` on Playwright ≥ 1.60, which otherwise drops launch args; the random `--path` that goes with it is a security measure, as `run-server` checks no `Origin`
 - `matchFilter` — the one matcher behind every `--filter` (`src/filter.ts`): exact key, else glob, else substring, ignoring case. `capture` matches task ids, `approve` screenshot names and task ids
 - All public types (`UserConfig`, `Plugin`, `PluginDef`, `Screenshot`, etc.)
@@ -159,7 +160,7 @@ export default defineConfig({
       contextOptions: {},        // merged over reducedMotion/deviceScaleFactor; viewport stays in screenshot
     }),
     headless: true,
-    instances: [{ browser: 'chromium' }], // exactly one entry for now
+    instances: [{ browser: 'chromium' }], // several: each task runs in all; the first keeps its names, the others add @<browser> (button@firefox.png); an entry can have its own provider
   },
   plugins: [cappaPluginStorybook({ url: 'http://localhost:6006' })],
   onFail: async (failingScreenshots) => { /* upload, notify, etc. */ },

@@ -692,12 +692,50 @@ Whether to run the browser in headless mode. Also forwarded to a remote browser 
 
 ### browser.instances
 
-- **type**: `[{ browser: 'chromium' | 'firefox' | 'webkit' }]`
+- **type**: `{ browser: 'chromium' | 'firefox' | 'webkit', provider?: BrowserProvider }[]`
 - **default**: `[{ browser: 'chromium' }]`
 
-Which browser to capture with. Exactly one entry for now — more than one is a config error.
-Capturing with several browsers needs separate `actual/`, `expected/` and `diff/` folders per
-browser; the array shape is there so that can arrive without a breaking config change.
+The browsers to capture with. List several, each once, to take every screenshot in all of them:
+
+```ts
+browser: {
+  instances: [{ browser: 'chromium' }, { browser: 'firefox' }, { browser: 'webkit' }],
+},
+```
+
+The first browser names its screenshots as if it were the only one. The others add their own name:
+
+| Browser | Screenshot | Variant |
+| --- | --- | --- |
+| `chromium` (first) | `button/primary.png` | `button/primary--dark.png` |
+| `firefox` | `button/primary@firefox.png` | `button/primary--dark@firefox.png` |
+| `webkit` | `button/primary@webkit.png` | `button/primary--dark@webkit.png` |
+
+So you can add a browser without touching the baselines you have, as long as you add it **after** the
+first one. Put another browser first and it is compared with the baselines of the old one. When you
+remove a browser, its baselines are reported as deleted.
+
+A task passes when its screenshots match in every browser. The browsers take turns on a task, so a run
+takes about as much longer as there are browsers, and each opens
+[`concurrency`](#concurrency) pages. `cappa approve --filter "*@firefox"` approves the screenshots of
+one browser. `cappa capture --filter` selects tasks, and always captures them in every browser.
+
+`launchOptions.args` go to every browser, and some do not start with arguments meant for another. Give
+a browser its own `provider` for that. It replaces `browser.provider` for this browser, and nothing is
+merged:
+
+```ts
+browser: {
+  provider: playwright({ launchOptions: { args: ['--lang=en-US'] } }),
+  instances: [
+    { browser: 'chromium' },
+    { browser: 'firefox', provider: playwright() },
+  ],
+},
+```
+
+`cdpOptions` only works with Chromium. With several browsers, set it in the `provider`
+of the Chromium entry.
 
 ### browser.provider
 
@@ -976,7 +1014,7 @@ the server version always matches the client. The image provides the rest:
 | Browsers for exactly `PLAYWRIGHT_VERSION` | Each `playwright-core` release expects one browser build. Installing with `playwright-core@${PLAYWRIGHT_VERSION} install` gets the right one. |
 | Browsers readable by `pwuser` | Installed as root they land in `/root/.cache/ms-playwright`, which `pwuser` can't see. Set `ENV PLAYWRIGHT_BROWSERS_PATH` to a shared directory and make it readable. |
 | System libraries and fonts | `--with-deps` installs what the browser needs to start. Anything extra (brand fonts, CJK, emoji) goes in your own layers. |
-| The browser you configured | `install chromium` covers `instances: [{ browser: 'chromium' }]`. For `firefox` or `webkit`, install that one instead. |
+| The browser you configured | `install chromium` covers `instances: [{ browser: 'chromium' }]`. For `firefox` or `webkit`, install that one instead, and with several browsers all of them. |
 
 Common mistakes:
 

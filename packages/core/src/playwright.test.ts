@@ -9,6 +9,7 @@ import {
   resolveBrowserConfig,
   resolveContainerOptions,
   resolveLaunchOptions,
+  toBrowserRuns,
 } from "./playwright";
 
 describe("playwright()", () => {
@@ -56,18 +57,54 @@ describe("resolveBrowserConfig", () => {
     expect(resolveBrowserConfig(once)).toEqual(once);
   });
 
-  it("rejects more than one instance instead of ignoring the rest", () => {
-    expect(() =>
-      resolveBrowserConfig({
-        instances: [{ browser: "chromium" }, { browser: "firefox" }] as never,
-      }),
-    ).toThrow(/exactly one entry \(got 2\)/);
+  it("keeps several browsers in order, each with its own provider if set", () => {
+    const own = playwright({ actionTimeout: 1 });
+    const config = resolveBrowserConfig({
+      instances: [
+        { browser: "chromium" },
+        { browser: "firefox", provider: own },
+      ],
+    });
+
+    expect(config.instances).toEqual([
+      { browser: "chromium" },
+      { browser: "firefox", provider: own },
+    ]);
+    expect(resolveBrowserConfig(config)).toEqual(config);
   });
 
-  it("rejects an empty instance list", () => {
-    expect(() => resolveBrowserConfig({ instances: [] as never })).toThrow(
-      /exactly one entry \(got 0\)/,
-    );
+  it("rejects the same browser twice", () => {
+    expect(() =>
+      resolveBrowserConfig({
+        instances: [{ browser: "firefox" }, { browser: "firefox" }],
+      }),
+    ).toThrow(/lists "firefox" more than once/);
+  });
+
+  it("checks the options against the browser they are used for", () => {
+    const cdp = playwright({
+      cdpOptions: { endpointURL: "http://localhost:9222" },
+    });
+    expect(() =>
+      resolveBrowserConfig({
+        provider: cdp,
+        instances: [{ browser: "chromium" }, { browser: "firefox" }],
+      }),
+    ).toThrow(/cdpOptions requires Chromium/);
+    expect(() =>
+      resolveBrowserConfig({
+        instances: [
+          { browser: "chromium", provider: cdp },
+          { browser: "firefox" },
+        ],
+      }),
+    ).not.toThrow();
+  });
+
+  it.each([[[]], ["chromium"]])("rejects %j as instances", (instances) => {
+    expect(() =>
+      resolveBrowserConfig({ instances: instances as never }),
+    ).toThrow(/an array with at least one entry/);
   });
 
   it("rejects an unknown browser", () => {
@@ -317,5 +354,42 @@ describe("resolveLaunchOptions", () => {
     expect(() => launchOptions({ hardenRendering: "yes" as never })).toThrow(
       /hardenRendering must be a boolean/,
     );
+  });
+});
+
+describe("toBrowserRuns", () => {
+  it("adds nothing to the names of an only browser, whichever it is", () => {
+    const config = resolveBrowserConfig({
+      instances: [{ browser: "firefox" }],
+    });
+
+    expect(toBrowserRuns(config)).toEqual([
+      { browser: config, filenameSuffix: "" },
+    ]);
+  });
+
+  it("names every browser but the first", () => {
+    const own = playwright({ actionTimeout: 1 });
+    const config = resolveBrowserConfig({
+      headless: false,
+      instances: [
+        { browser: "chromium" },
+        { browser: "firefox", provider: own },
+        { browser: "webkit" },
+      ],
+    });
+
+    const runs = toBrowserRuns(config);
+
+    expect(runs.map(({ filenameSuffix }) => filenameSuffix)).toEqual([
+      "",
+      "@firefox",
+      "@webkit",
+    ]);
+    expect(runs[1]?.browser).toEqual({
+      provider: own,
+      headless: false,
+      instances: [{ browser: "firefox" }],
+    });
   });
 });

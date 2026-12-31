@@ -58,6 +58,7 @@ import {
   resolveBrowserConfig,
   resolveContainerOptions,
   resolveLaunchOptions,
+  toBrowserRuns,
 } from "./playwright";
 import type { RunLogLevel } from "./runner/types";
 import type {
@@ -314,6 +315,8 @@ class ScreenshotTool {
    * `null` until `init()`, and when the browser does not say.
    */
   environment: string | null = null;
+  /** Goes at the end of every screenshot name — see `BrowserRun`. */
+  readonly filenameSuffix: string;
   private defaultUserAgent = "";
   /** The real logger, kept so `setLogSink(null)` restores the same instance. */
   private readonly baseLogger: ScreenshotLogger;
@@ -326,6 +329,8 @@ class ScreenshotTool {
      * `headless` are ignored — they are derived from it.
      */
     browser?: BrowserConfig;
+    /** See `BrowserRun`. One tool is one browser. */
+    filenameSuffix?: string;
     browserType?: BrowserName;
     headless?: boolean;
     viewport?: { width: number; height: number };
@@ -341,12 +346,16 @@ class ScreenshotTool {
     /** See `UserConfig.deterministic`. */
     deterministic?: DeterministicSetting;
   }) {
-    this.browserConfig = resolveBrowserConfig(
-      options.browser ?? {
-        headless: options.headless !== false, // Default to headless
-        instances: [{ browser: options.browserType || "chromium" }],
-      },
+    const [{ browser }] = toBrowserRuns(
+      resolveBrowserConfig(
+        options.browser ?? {
+          headless: options.headless !== false, // Default to headless
+          instances: [{ browser: options.browserType || "chromium" }],
+        },
+      ),
     );
+    this.browserConfig = browser;
+    this.filenameSuffix = options.filenameSuffix ?? "";
     this.browserType = this.browserConfig.instances[0].browser;
     this.headless = this.browserConfig.headless;
     this.viewport = options.viewport || { width: 1920, height: 1080 };
@@ -749,7 +758,9 @@ class ScreenshotTool {
 
     try {
       // Generate filename - save to actual directory
-      const filepath = this.filesystem.getActualFilePath(filename);
+      const filepath = this.filesystem.getActualFilePath(
+        this.toBrowserFilename(filename),
+      );
 
       // Ensure parent directories exist before taking screenshot
       await this.filesystem.ensureParentDir(filepath);
@@ -924,7 +935,8 @@ class ScreenshotTool {
 
     try {
       // Generate filename and take screenshot - save to actual directory
-      const filepath = this.filesystem.getActualFilePath(filename);
+      const actualFilename = this.toBrowserFilename(filename);
+      const filepath = this.filesystem.getActualFilePath(actualFilename);
 
       const screenshotSettings: ScreenshotSettings = {
         fullPage: options.fullPage ?? this.fullPage,
@@ -949,7 +961,7 @@ class ScreenshotTool {
 
       // Save screenshot to actual directory
       await this.filesystem.writeActualFile(
-        filename,
+        actualFilename,
         retryScreenshot.screenshotPath,
       );
       this.logger.debug(`Actual screenshot saved: ${filepath}`);
@@ -968,7 +980,9 @@ class ScreenshotTool {
         retryScreenshot.comparisonResult?.diffBuffer &&
         !retryScreenshot.passed
       ) {
-        const diffFilename = options.diffImageFilename || filename;
+        const diffFilename = this.toBrowserFilename(
+          options.diffImageFilename || filename,
+        );
         // Save to diff directory
         diffImagePath = this.filesystem.getDiffFilePath(diffFilename);
 
@@ -1010,7 +1024,9 @@ class ScreenshotTool {
         }
 
         if (!diffImagePath) {
-          const diffFilename = options.diffImageFilename || filename;
+          const diffFilename = this.toBrowserFilename(
+            options.diffImageFilename || filename,
+          );
           diffImagePath = this.filesystem.getDiffFilePath(diffFilename);
           const diffBuffer = await createDiffSizePngImage(200, 200);
 
@@ -1137,6 +1153,20 @@ class ScreenshotTool {
   }
 
   /**
+   * What this browser saves the screenshot a plugin calls `filename` as.
+   *
+   * Applied wherever a file is written, not once at the top, because a plugin
+   * can enter at any of those points. Naming a file twice changes nothing.
+   */
+  private toBrowserFilename(filename: string): string {
+    const name = filename.replace(/\.png$/i, "");
+    if (!this.filenameSuffix || name.endsWith(this.filenameSuffix)) {
+      return filename;
+    }
+    return `${name}${this.filenameSuffix}${filename.slice(name.length)}`;
+  }
+
+  /**
    * Resolve the filename a variant is written under.
    *
    * An explicit `variant.filename` wins, but it is sanitized first: for
@@ -1182,11 +1212,15 @@ class ScreenshotTool {
     filename: string,
     variants: readonly ScreenshotVariant[],
   ) {
-    const seen = new Map([[filename.toLowerCase(), "The screenshot itself"]]);
+    const seen = new Map([
+      [this.toBrowserFilename(filename).toLowerCase(), "The screenshot itself"],
+    ]);
 
     for (const variant of variants) {
       if (variant.options?.skip) continue;
-      const variantFilename = this.getVariantFilename(filename, variant);
+      const variantFilename = this.toBrowserFilename(
+        this.getVariantFilename(filename, variant),
+      );
       const other = seen.get(variantFilename.toLowerCase());
       if (other) {
         throw new Error(
@@ -1202,7 +1236,7 @@ class ScreenshotTool {
    */
   private async captureSingleScreenshot(
     page: Page,
-    filename: string,
+    pluginFilename: string,
     options: ScreenshotSettings,
     extras: {
       saveDiffImage?: boolean;
@@ -1211,6 +1245,7 @@ class ScreenshotTool {
       captureStart?: number;
     } = {},
   ): Promise<ScreenshotCaptureDetails> {
+    const filename = this.toBrowserFilename(pluginFilename);
     const result: ScreenshotCaptureDetails = { filename };
 
     if (options.skip) {
@@ -1220,7 +1255,9 @@ class ScreenshotTool {
 
     const start = extras.captureStart ?? performance.now();
     const saveDiff = extras.saveDiffImage ?? false;
-    const diffFilename = extras.diffImageFilename ?? filename;
+    const diffFilename = this.toBrowserFilename(
+      extras.diffImageFilename ?? filename,
+    );
     const diffOverride = extras.diff;
 
     // This capture decides the screenshot's diff afresh: whatever the last run
@@ -1312,6 +1349,7 @@ class ScreenshotTool {
       },
     );
 
+    baseResult.filename = baseCaptureResult.filename;
     baseResult.filepath = baseCaptureResult.filepath;
     baseResult.comparisonResult = baseCaptureResult.comparisonResult;
     baseResult.diffImagePath = baseCaptureResult.diffImagePath;
@@ -1353,6 +1391,7 @@ class ScreenshotTool {
         },
       );
 
+      variantResult.filename = variantCaptureResult.filename;
       variantResult.filepath = variantCaptureResult.filepath;
       variantResult.comparisonResult = variantCaptureResult.comparisonResult;
       variantResult.diffImagePath = variantCaptureResult.diffImagePath;
@@ -1446,6 +1485,7 @@ class ScreenshotTool {
       },
     );
 
+    baseResult.filename = baseCaptureResult.filename;
     baseResult.filepath = baseCaptureResult.filepath;
     baseResult.comparisonResult = baseCaptureResult.comparisonResult;
     baseResult.diffImagePath = baseCaptureResult.diffImagePath;
@@ -1504,6 +1544,7 @@ class ScreenshotTool {
         },
       );
 
+      variantResult.filename = variantCaptureResult.filename;
       variantResult.filepath = variantCaptureResult.filepath;
       variantResult.comparisonResult = variantCaptureResult.comparisonResult;
       variantResult.diffImagePath = variantCaptureResult.diffImagePath;

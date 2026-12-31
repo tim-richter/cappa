@@ -9,6 +9,7 @@ import {
   didScreenshotFail,
   filterTasks,
   getDeletedScreenshots,
+  mergeBrowserOutcomes,
   selectTasks,
   toTaskStatus,
 } from "./tasks";
@@ -187,5 +188,91 @@ describe("getDeletedScreenshots", () => {
       }
     } as any);
     expect(await getDeletedScreenshots("/output")).toEqual(["card.png"]);
+  });
+});
+
+describe("mergeBrowserOutcomes", () => {
+  const passed = { success: true, filepath: "/actual/a.png" };
+
+  it("leaves the result of an only browser alone", () => {
+    const result = { success: false, error: "boom" };
+    expect(mergeBrowserOutcomes([{ browser: "chromium", result }])).toBe(
+      result,
+    );
+  });
+
+  it("passes when every browser passed", () => {
+    expect(
+      toTaskStatus(
+        mergeBrowserOutcomes([
+          { browser: "chromium", result: passed },
+          { browser: "firefox", result: undefined },
+        ]),
+      ),
+    ).toBe("passed");
+  });
+
+  it("is changed, not new, when one browser changed and another is new", () => {
+    const merged = mergeBrowserOutcomes([
+      {
+        browser: "chromium",
+        result: {
+          success: false,
+          isNew: false,
+          failedScreenshots: [{ name: "a", status: "changed" }],
+        },
+      },
+      {
+        browser: "firefox",
+        result: {
+          success: false,
+          isNew: true,
+          failedScreenshots: [{ name: "a@firefox", status: "new" }],
+        },
+      },
+    ]);
+
+    expect(toTaskStatus(merged)).toBe("changed");
+    expect(merged).toMatchObject({
+      failedScreenshots: [
+        { name: "a", status: "changed" },
+        { name: "a@firefox", status: "new" },
+      ],
+    });
+  });
+
+  it("names the browser an error is from", () => {
+    const merged = mergeBrowserOutcomes([
+      { browser: "chromium", result: passed },
+      { browser: "firefox", result: { error: new Error("boom") } },
+    ]);
+
+    expect(merged).toMatchObject({ success: false, error: "firefox: boom" });
+  });
+
+  it("says an error every browser had once", () => {
+    const merged = mergeBrowserOutcomes([
+      { browser: "chromium", result: { error: "refused" } },
+      { browser: "firefox", result: { error: "refused" } },
+    ]);
+
+    expect(merged).toMatchObject({ success: false, error: "refused" });
+  });
+
+  it("is only skipped when every browser skipped", () => {
+    const skipped = { skipped: true };
+    const both = [
+      { browser: "chromium", result: skipped },
+      { browser: "firefox", result: skipped },
+    ];
+    expect(toTaskStatus(mergeBrowserOutcomes(both))).toBe("skipped");
+    expect(
+      toTaskStatus(
+        mergeBrowserOutcomes([
+          { browser: "chromium", result: skipped },
+          { browser: "firefox", result: passed },
+        ]),
+      ),
+    ).toBe("passed");
   });
 });

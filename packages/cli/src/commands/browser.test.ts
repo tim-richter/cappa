@@ -175,4 +175,23 @@ describe("browserBuild", () => {
     await expect(browserBuild()).rejects.toThrow(/Could not build/);
     expect(removeMock).not.toHaveBeenCalled();
   });
+
+  it("also builds the image of a browser with its own provider", async () => {
+    getConfigMock.mockResolvedValue({
+      browser: {
+        ...withContainer(true).browser,
+        instances: [
+          { browser: "chromium" },
+          {
+            browser: "firefox",
+            provider: withContainer({ build: dockerfile }).browser.provider,
+          },
+        ],
+      },
+    });
+
+    await browserBuild();
+
+    expect(buildMock).toHaveBeenCalledTimes(1);
+  });
 });

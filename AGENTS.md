@@ -126,6 +126,7 @@ export default defineConfig({
     viewport: { width: 1920, height: 1080 },
   },
   review: { theme: 'light' },    // 'light' | 'dark'
+  browser: { instances: [{ browser: 'chromium' }] }, // several: the others add @<browser> to their names (button@firefox.png)
   plugins: [cappaPluginStorybook({ url: 'http://localhost:6006' })],
   onFail: async (failingScreenshots) => { /* upload, notify, etc. */ },
 });

@@ -301,7 +301,14 @@ export type BrowserProvider = {
 
 export type BrowserName = "chromium" | "firefox" | "webkit";
 
-export type BrowserInstance = { browser: BrowserName };
+export type BrowserInstance = {
+  browser: BrowserName;
+  /**
+   * Replaces `browser.provider` for this browser, for options that only fit
+   * one of them, such as `launchOptions.args`.
+   */
+  provider?: BrowserProvider;
+};
 
 /** `UserConfig.browser`. */
 export type BrowserConfig = {
@@ -309,15 +316,19 @@ export type BrowserConfig = {
   provider?: BrowserProvider;
   /** @default true */
   headless?: boolean;
-  /** Exactly one entry for now. @default [{ browser: "chromium" }] */
-  instances?: [BrowserInstance];
+  /**
+   * The browsers to capture with. The first one names its screenshots as if it
+   * were the only one; the others add their own name, `button@firefox.png`.
+   * @default [{ browser: "chromium" }]
+   */
+  instances?: BrowserInstance[];
 };
 
 /** `BrowserConfig` with every default filled in. */
 export type ResolvedBrowserConfig = {
   provider: BrowserProvider;
   headless: boolean;
-  instances: [BrowserInstance];
+  instances: [BrowserInstance, ...BrowserInstance[]];
 };
 
 /**
@@ -337,32 +348,95 @@ export const playwright = (
 const BROWSER_NAMES: readonly BrowserName[] = ["chromium", "firefox", "webkit"];
 
 /**
- * Fill in `browser` defaults and reject what cappa cannot do yet.
+ * Fill in `browser` defaults and reject what cannot work.
  *
  * Idempotent, so it is safe to run on an already-resolved config.
  */
 export function resolveBrowserConfig(
   config: BrowserConfig | undefined = {},
 ): ResolvedBrowserConfig {
-  const provider = config.provider ?? playwright();
+  const provider = resolveProvider(config.provider ?? playwright());
+
+  const [first, ...rest] = Array.isArray(config.instances ?? [])
+    ? (config.instances ?? [{ browser: "chromium" }])
+    : [];
+  if (!first) {
+    throw new Error(
+      "Invalid browser config: browser.instances must be an array with at least one entry.",
+    );
+  }
+
+  const seen = new Set<BrowserName>();
+  const resolveInstance = (instance: BrowserInstance): BrowserInstance => {
+    const { browser } = instance;
+    if (!BROWSER_NAMES.includes(browser)) {
+      throw new Error(
+        `Invalid browser config: unsupported browser "${String(browser)}". Use one of ${BROWSER_NAMES.join(", ")}.`,
+      );
+    }
+    // Their screenshots would have the same names.
+    if (seen.has(browser)) {
+      throw new Error(
+        `Invalid browser config: browser.instances lists "${browser}" more than once.`,
+      );
+    }
+    seen.add(browser);
+
+    const own = instance.provider && resolveProvider(instance.provider);
+    validateProviderOptions((own ?? provider).options, browser);
+    return own ? { browser, provider: own } : { browser };
+  };
+
+  return {
+    provider,
+    headless: config.headless ?? true,
+    instances: [resolveInstance(first), ...rest.map(resolveInstance)],
+  };
+}
+
+/** One browser of a run: what to start, and what its screenshots are called. */
+export type BrowserRun = {
+  /** With this browser as the only instance, and its own provider if set. */
+  browser: ResolvedBrowserConfig;
+  /**
+   * Goes at the end of every screenshot name. Empty for the first browser, so
+   * its baselines keep their names when another one is added.
+   */
+  filenameSuffix: string;
+};
+
+/** Split a config into one per browser. */
+export function toBrowserRuns(
+  config: ResolvedBrowserConfig,
+): [BrowserRun, ...BrowserRun[]] {
+  const toRun = (instance: BrowserInstance, index: number): BrowserRun => ({
+    browser: {
+      provider: instance.provider ?? config.provider,
+      headless: config.headless,
+      instances: [{ browser: instance.browser }],
+    },
+    filenameSuffix: index === 0 ? "" : `@${instance.browser}`,
+  });
+  const [first, ...rest] = config.instances;
+  return [
+    toRun(first, 0),
+    ...rest.map((instance, index) => toRun(instance, index + 1)),
+  ];
+}
+
+function resolveProvider(provider: BrowserProvider): BrowserProvider {
   if (provider.name !== "playwright") {
     throw new Error(
       `Invalid browser config: unknown provider "${String(provider.name)}". Use playwright() from "@cappa/core/playwright".`,
     );
   }
+  return { name: "playwright", options: provider.options ?? {} };
+}
 
-  const instances = (config.instances ?? [{ browser: "chromium" }]) as
-    | BrowserInstance[]
-    | undefined;
-  if (!Array.isArray(instances) || instances.length !== 1) {
-    throw new Error(
-      `Invalid browser config: browser.instances must have exactly one entry (got ${
-        Array.isArray(instances) ? instances.length : typeof instances
-      }). Capturing with several browsers in one run is not supported yet.`,
-    );
-  }
-
-  const options = provider.options ?? {};
+function validateProviderOptions(
+  options: PlaywrightProviderOptions,
+  browser: BrowserName,
+): void {
   if (
     options.hardenRendering !== undefined &&
     typeof options.hardenRendering !== "boolean"
@@ -373,19 +447,8 @@ export function resolveBrowserConfig(
   }
   const container = resolveContainerOptions(options.container, {});
 
-  const [instance] = instances as [BrowserInstance];
-  if (!BROWSER_NAMES.includes(instance.browser)) {
-    throw new Error(
-      `Invalid browser config: unsupported browser "${String(instance.browser)}". Use one of ${BROWSER_NAMES.join(", ")}.`,
-    );
-  }
-
   if (options.cdpOptions !== undefined) {
-    if (
-      instance.browser !== "chromium" ||
-      options.connectOptions ||
-      container
-    ) {
+    if (browser !== "chromium" || options.connectOptions || container) {
       throw new Error(
         "Invalid browser config: cdpOptions requires Chromium and cannot be combined with connectOptions or container.",
       );
@@ -403,10 +466,4 @@ export function resolveBrowserConfig(
       );
     }
   }
-
-  return {
-    provider: { name: "playwright", options },
-    headless: config.headless ?? true,
-    instances: [{ browser: instance.browser }],
-  };
 }

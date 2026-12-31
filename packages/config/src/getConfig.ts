@@ -23,7 +23,7 @@ import { validateConfig } from "./validateConfig";
  * `getConfig` fills all three of its fields, so callers should not have to
  * re-apply defaults that have already been applied. `webServer` is always a
  * list, with relative `cwd`s already resolved against the config's directory.
- * `browser` has its provider, `headless` and single instance filled in.
+ * `browser` has its provider, `headless` and instances filled in.
  */
 export type ResolvedUserConfig = Required<
   Omit<

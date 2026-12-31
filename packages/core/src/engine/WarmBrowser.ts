@@ -1,8 +1,14 @@
-import type ScreenshotTool from "../screenshot";
+/** What `WarmBrowser` keeps warm: a `ScreenshotTool`, or a `BrowserSet`. */
+export type Warmable = {
+  init(): Promise<unknown>;
+  recycleContexts(): Promise<void>;
+  close(): Promise<void>;
+  readonly disconnected?: boolean;
+};
 
-export type WarmBrowserOptions = {
-  /** Builds an un-initialised `ScreenshotTool`. Called once per cold start. */
-  create: () => ScreenshotTool;
+export type WarmBrowserOptions<T extends Warmable> = {
+  /** Builds what to start, un-initialised. Called once per cold start. */
+  create: () => T;
   /**
    * How long the browser may sit unused before it is shut down.
    * `0` disables warm reuse entirely (close immediately after each release).
@@ -29,12 +35,12 @@ export type WarmBrowserOptions = {
  * run and a screenshot taken against leaked state is not the screenshot the CLI
  * would have taken.
  */
-export class WarmBrowser {
-  private readonly createTool: () => ScreenshotTool;
+export class WarmBrowser<T extends Warmable> {
+  private readonly createTool: () => T;
   private readonly idleTimeoutMs: number;
   private readonly onShutdown: (() => Promise<void>) | undefined;
 
-  private tool: ScreenshotTool | null = null;
+  private tool: T | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private inUse = false;
   private closed = false;
@@ -43,7 +49,7 @@ export class WarmBrowser {
   /** Serializes acquire/close so concurrent callers cannot race the browser. */
   private pending: Promise<unknown> = Promise.resolve();
 
-  constructor(options: WarmBrowserOptions) {
+  constructor(options: WarmBrowserOptions<T>) {
     this.createTool = options.create;
     this.idleTimeoutMs = options.idleTimeoutMs ?? 300_000;
     this.onShutdown = options.onShutdown;
@@ -55,10 +61,10 @@ export class WarmBrowser {
   }
 
   /**
-   * Get a ready-to-use `ScreenshotTool`, starting or reusing the browser.
+   * Get it ready to use, starting or reusing the browser.
    * Always pair with `release()`.
    */
-  async acquire(): Promise<ScreenshotTool> {
+  async acquire(): Promise<T> {
     return this.serialize(async () => {
       if (this.closed) {
         throw new Error("WarmBrowser has been closed");
