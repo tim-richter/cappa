@@ -2,6 +2,7 @@ import path from "node:path";
 import {
   type ConfigEnv,
   DEFAULT_GMSD_MAX_SCORE,
+  type PluginDef,
   type ResolvedBrowserConfig,
   type ResolvedDeterministic,
   type ResolvedWebServerConfig,
@@ -28,7 +29,7 @@ import { validateConfig } from "./validateConfig";
 export type ResolvedUserConfig = Required<
   Omit<
     UserConfig,
-    "onFail" | "review" | "webServer" | "browser" | "deterministic"
+    "onFail" | "review" | "webServer" | "browser" | "deterministic" | "plugins"
   >
 > &
   Pick<UserConfig, "onFail"> & {
@@ -36,6 +37,7 @@ export type ResolvedUserConfig = Required<
     deterministic: ResolvedDeterministic | false;
     webServer: ResolvedWebServerConfig[];
     browser: ResolvedBrowserConfig;
+    plugins: PluginDef<any, any>[];
   };
 
 export type GetConfigOptions = {

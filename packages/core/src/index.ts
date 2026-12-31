@@ -26,7 +26,6 @@ export {
 export type {
   Plugin,
   PluginDef,
-  PluginFunction,
   PluginTask,
   PluginWatch,
   PluginWatchResolve,

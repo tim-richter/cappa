@@ -1,19 +1,16 @@
 import type { Page } from "playwright-core";
+import type { PluginCaptureResult } from "./runner/types";
 import type ScreenshotTool from "./screenshot";
 
 /**
- * Plugin task interface
+ * One unit of work, as `discover` found it. `TData` is whatever the plugin
+ * wants to hand to its own `execute`.
  */
-export type PluginTask<TData = any> = {
+export type PluginTask<TData = unknown> = {
   id: string; // unique identifier for logging
   url: string; // url of the task
   data?: TData; // plugin-specific task data
 };
-
-/**
- * Plugin function type definition (legacy)
- */
-export type PluginFunction = (screenshotTool: ScreenshotTool) => Promise<any[]>;
 
 /**
  * Map a changed file onto the tasks it affects.
@@ -28,7 +25,7 @@ export type PluginFunction = (screenshotTool: ScreenshotTool) => Promise<any[]>;
  * is uncertain: a resolve that names too few tasks produces a watch mode that
  * silently misses regressions, which is worse than one that re-runs too much.
  */
-export type PluginWatchResolve<TData = any> = (
+export type PluginWatchResolve<TData = unknown> = (
   file: string,
   tasks: PluginTask<TData>[],
 ) => string[] | null;
@@ -41,7 +38,7 @@ export type PluginWatchResolve<TData = any> = (
  * whose tasks have no local source at all (`@cappa/plugin-pages` captures URLs
  * behind a dev server it knows nothing about).
  */
-export type PluginWatch<TData = any> = {
+export type PluginWatch<TData = unknown> = {
   /**
    * Extra globs, relative to the working directory, added to what the watch
    * session watches. Sources this plugin can map precisely belong here — the
@@ -52,22 +49,33 @@ export type PluginWatch<TData = any> = {
 };
 
 /**
- * Plugin definition interface
+ * What a plugin does.
+ *
+ * `TData` is the type of its tasks' `data`, `TContext` what its `initPage`
+ * returns. Left out, both are `unknown`, so a plugin that reads one has to say
+ * what it is.
  */
-export type PluginDef<TResult = any, TContext = any, TData = any> = {
+export type PluginDef<TData = unknown, TContext = unknown> = {
   name: string;
   description: string;
 
   // Phase 1: Discover all tasks
   discover: (screenshotTool: ScreenshotTool) => Promise<PluginTask<TData>[]>;
 
-  // Phase 2: Execute a single task
+  /**
+   * Phase 2: Execute a single task.
+   *
+   * May return nothing: the screenshots taken through `screenshotTool` decide
+   * whether the task passed. Keys beyond those of `PluginCaptureResult` are
+   * allowed and passed on as they are.
+   */
   execute: (
     task: PluginTask<TData>,
     page: Page,
     screenshotTool: ScreenshotTool,
     context: TContext,
-  ) => Promise<TResult>;
+    // biome-ignore lint/suspicious/noConfusingVoidType: `undefined` would refuse an `execute` declared as `Promise<void>`
+  ) => Promise<PluginCaptureResult | void>;
 
   // Optional: called once per page before executing tasks on that page
   initPage?: (page: Page, screenshotTool: ScreenshotTool) => Promise<TContext>;
@@ -80,6 +88,8 @@ export type PluginDef<TResult = any, TContext = any, TData = any> = {
 };
 
 /**
- * Plugin function type definition
+ * A function that takes the plugin's options and returns the plugin.
  */
-export type Plugin<Config = any> = (config?: Config) => PluginDef;
+export type Plugin<Config = unknown, TData = unknown, TContext = unknown> = (
+  config?: Config,
+) => PluginDef<TData, TContext>;
