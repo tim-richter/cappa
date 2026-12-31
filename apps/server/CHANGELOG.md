@@ -1,5 +1,20 @@
 # @cappa/server
 
+## 1.0.0-rc.1
+
+### Minor Changes
+
+- af9bde9: The grid of the review UI loads small thumbnails instead of the full screenshots, and the browser keeps every image until it changes. Large projects open and scroll much faster, most of all on a remote host.
+
+### Patch Changes
+
+- af9bde9: The server no longer serves files of the output folder that start with a dot, such as `.cappa-manifest.json` and the agent review report.
+- af9bde9: After capturing a screenshot again, the review UI shows the new image. It kept showing the old one until the page was reloaded. Image URLs from the API now end in the version of the file, such as `?v=mybcqjtn-6m3`.
+- Updated dependencies [af9bde9]
+- Updated dependencies [6a9b349]
+  - @cappa/core@1.0.0-rc.1
+  - @cappa/protocol@1.0.0-rc.1
+
 ## 1.0.0-rc.0
 
 ### Major Changes

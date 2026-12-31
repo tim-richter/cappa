@@ -1,5 +1,21 @@
 # @cappa/cli
 
+## 1.0.0-rc.1
+
+### Patch Changes
+
+- 6a9b349: `cappa init` no longer writes `retries: 2` into the new config. Since `retries` counts the attempts after the first, that was one more than the default.
+- Updated dependencies [af9bde9]
+- Updated dependencies [6a9b349]
+- Updated dependencies [af9bde9]
+- Updated dependencies [6a9b349]
+- Updated dependencies [af9bde9]
+  - @cappa/server@1.0.0-rc.1
+  - @cappa/core@1.0.0-rc.1
+  - @cappa/config@1.0.0-rc.1
+  - @cappa/client@1.0.0-rc.1
+  - @cappa/logger@1.0.0-rc.1
+
 ## 1.0.0-rc.0
 
 ### Major Changes
