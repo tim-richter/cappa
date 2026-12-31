@@ -13,8 +13,13 @@ Cappa is distributed as a set of packages. Install the CLI alongside the core ru
 preferred package manager:
 
 ```bash
-pnpm add -D @cappa/cli @cappa/core
+pnpm add -D @cappa/cli@rc @cappa/core@rc
 ```
+
+:::note
+These docs describe Cappa 1.0, which is a release candidate. Without `@rc` you get the last 0.x version,
+which some of the examples do not work with. Coming from 0.x? See [Upgrading to 1.0](/cappa/upgrading).
+:::
 
 Cappa delegates browser automation to [Playwright](https://playwright.dev/). 
 Install the Playwright browsers if your project has not already done so:
