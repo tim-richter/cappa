@@ -1,5 +1,6 @@
 import type { Screenshot } from "@cappa/core";
-import { MemoryRouter } from "react-router";
+import { useState } from "react";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
@@ -27,6 +28,41 @@ function renderList(props: Partial<React.ComponentProps<typeof List>> = {}) {
   return render(
     <MemoryRouter>
       <List screenshots={screenshots} {...props} />
+    </MemoryRouter>,
+  );
+}
+
+function SelectableList({
+  onSelectionChange,
+}: {
+  onSelectionChange?: (ids: Set<string>) => void;
+}) {
+  const [selectedIds, setSelectedIds] = useState(new Set<string>());
+  return (
+    <List
+      screenshots={screenshots}
+      showCheckboxes
+      selection={{
+        selectedIds,
+        onSelectionChange: (ids) => {
+          setSelectedIds(ids);
+          onSelectionChange?.(ids);
+        },
+      }}
+    />
+  );
+}
+
+function renderSelectableList(onSelectionChange?: (ids: Set<string>) => void) {
+  return render(
+    <MemoryRouter>
+      <Routes>
+        <Route
+          path="/"
+          element={<SelectableList onSelectionChange={onSelectionChange} />}
+        />
+        <Route path="/screenshots/:id" element={<p>Detail page</p>} />
+      </Routes>
     </MemoryRouter>,
   );
 }
@@ -70,16 +106,47 @@ describe("List", () => {
     expect(headers).toEqual(["Name", "Review"]);
   });
 
-  it("in select mode clicking a row link calls onSelectionChange", async () => {
+  it("has no checkboxes outside select mode", async () => {
+    const { container } = await renderList();
+    expect(container.querySelector('[role="checkbox"]')).toBeNull();
+  });
+
+  it("selects and deselects rows with a named checkbox", async () => {
+    const screen = await renderSelectableList();
+    const one = screen.getByRole("checkbox", { name: "Select Screenshot One" });
+    const two = screen.getByRole("checkbox", { name: "Select Screenshot Two" });
+
+    await userEvent.click(one);
+    await expect.element(one).toBeChecked();
+    await expect.element(two).not.toBeChecked();
+
+    await userEvent.click(two);
+    await userEvent.click(one);
+    await expect.element(one).not.toBeChecked();
+    await expect.element(two).toBeChecked();
+  });
+
+  it("keeps focus on the checkbox when toggled by keyboard", async () => {
+    const screen = await renderSelectableList();
+    const one = screen.getByRole("checkbox", { name: "Select Screenshot One" });
+
+    (one.element() as HTMLElement).focus();
+    await userEvent.keyboard(" ");
+    await expect.element(one).toBeChecked();
+    await expect.element(one).toHaveFocus();
+
+    await userEvent.keyboard(" ");
+    await expect.element(one).not.toBeChecked();
+  });
+
+  it("the name link still navigates in select mode", async () => {
     const onSelectionChange = vi.fn();
-    const selection = {
-      selectedIds: new Set<string>(),
-      onSelectionChange,
-    };
-    const { container } = await renderList({ showCheckboxes: true, selection });
-    const links = container.querySelectorAll("a[href]");
-    await userEvent.click(links[0] as HTMLElement);
-    expect(onSelectionChange).toHaveBeenCalled();
+    const screen = await renderSelectableList(onSelectionChange);
+
+    await userEvent.click(screen.getByRole("link", { name: "Screenshot One" }));
+
+    await expect.element(screen.getByText("Detail page")).toBeVisible();
+    expect(onSelectionChange).not.toHaveBeenCalled();
   });
 
   it("explains the empty category rather than saying 'No results.'", async () => {

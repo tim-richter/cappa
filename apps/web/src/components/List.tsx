@@ -1,7 +1,6 @@
 import type { Screenshot, ScreenshotCategory } from "@cappa/protocol";
 import type { RowSelectionState, Updater } from "@tanstack/react-table";
-import { cva } from "class-variance-authority";
-import type { MouseEvent } from "react";
+import { Checkbox } from "@ui/components/checkbox";
 import { Link } from "react-router";
 import { AgentVerdictBadge } from "./AgentVerdictBadge";
 import { DataTable, type DataTableColumnDef } from "./DataTable";
@@ -20,6 +19,42 @@ interface ListProps {
   showCheckboxes?: boolean;
 }
 
+// Defined once: a cell renderer recreated on every render is a new component to
+// React, and remounting the checkbox would drop keyboard focus on each toggle.
+const selectColumn: DataTableColumnDef<Screenshot> = {
+  id: "select",
+  header: () => <span className="sr-only">Select</span>,
+  cell: ({ row }) => (
+    <Checkbox
+      checked={row.getIsSelected()}
+      onCheckedChange={(checked) => row.toggleSelected(checked === true)}
+      aria-label={`Select ${row.original.name}`}
+    />
+  ),
+};
+
+const nameColumn: DataTableColumnDef<Screenshot> = {
+  accessorKey: "name",
+  header: "Name",
+  cell: ({ row }) => (
+    <Link
+      className="text-card-foreground hover:underline"
+      to={`/screenshots/${row.original.id}`}
+    >
+      {row.original.name}
+    </Link>
+  ),
+};
+
+const reviewColumn: DataTableColumnDef<Screenshot> = {
+  id: "review",
+  header: "Review",
+  cell: ({ row }) =>
+    row.original.category === "changed" && row.original.review ? (
+      <AgentVerdictBadge review={row.original.review} />
+    ) : null,
+};
+
 export const List = ({
   screenshots,
   category,
@@ -35,58 +70,14 @@ export const List = ({
       )
     : {};
 
-  const columns: DataTableColumnDef<Screenshot>[] = [
-    {
-      accessorKey: "name",
-      header: "Name",
-      cell: ({ row }) => {
-        const handleClick = canSelect
-          ? (e: MouseEvent<HTMLAnchorElement>) => {
-              e.preventDefault();
-              if (!selection) return;
-              const next = new Set(selection.selectedIds);
-              if (next.has(row.original.id)) next.delete(row.original.id);
-              else next.add(row.original.id);
-              selection.onSelectionChange(next);
-            }
-          : undefined;
-
-        const className = cva("text-card-foreground", {
-          variants: {
-            canSelect: {
-              false: "hover:underline",
-            },
-          },
-        });
-
-        return (
-          <Link
-            className={className({
-              canSelect: !!canSelect,
-            })}
-            to={`/screenshots/${row.original.id}`}
-            onClick={handleClick}
-          >
-            {row.original.name}
-          </Link>
-        );
-      },
-    },
-  ];
+  const columns = canSelect ? [selectColumn, nameColumn] : [nameColumn];
 
   // Only when there is something to show: an empty column on every page of
   // a project that never ran `cappa agent check` is noise.
   if (
     screenshots.some((s) => s.category === "changed" && s.review !== undefined)
   ) {
-    columns.push({
-      id: "review",
-      header: "Review",
-      cell: ({ row }) =>
-        row.original.category === "changed" && row.original.review ? (
-          <AgentVerdictBadge review={row.original.review} />
-        ) : null,
-    });
+    columns.push(reviewColumn);
   }
 
   return (
