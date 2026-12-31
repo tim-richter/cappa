@@ -1,5 +1,14 @@
 # @cappa/plugin-pages
 
+## 1.0.0-rc.1
+
+### Patch Changes
+
+- Updated dependencies [af9bde9]
+- Updated dependencies [6a9b349]
+  - @cappa/core@1.0.0-rc.1
+  - @cappa/logger@1.0.0-rc.1
+
 ## 1.0.0-rc.0
 
 ### Major Changes

@@ -1,5 +1,11 @@
 # @cappa/protocol
 
+## 1.0.0-rc.1
+
+### Minor Changes
+
+- af9bde9: The grid of the review UI loads small thumbnails instead of the full screenshots, and the browser keeps every image until it changes. Large projects open and scroll much faster, most of all on a remote host.
+
 ## 1.0.0-rc.0
 
 ### Major Changes
