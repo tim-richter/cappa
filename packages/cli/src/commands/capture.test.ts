@@ -1069,6 +1069,28 @@ describe("generateFailureReportMessage", () => {
     expect(message).not.toContain("Task ID: a");
   });
 
+  it("names the screenshots that failed, variants included", () => {
+    const message = generateFailureReportMessage(
+      [
+        {
+          taskId: "button--primary",
+          taskUrl: "",
+          pluginName: "storybook",
+          result: {
+            success: false,
+            filepath: "a.png",
+            failedScreenshots: [
+              { name: "button/primary--dark", status: "changed" },
+            ],
+          },
+        },
+      ],
+      [],
+    );
+
+    expect(message).toContain("Screenshot: button/primary--dark (changed)");
+  });
+
   it("lists a single failure as before", () => {
     const message = generateFailureReportMessage([failure("a", "boom")], []);
 

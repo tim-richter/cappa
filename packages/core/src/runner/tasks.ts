@@ -1,7 +1,7 @@
 import { glob } from "node:fs/promises";
 import path from "node:path";
 import type { PluginTask } from "../plugin";
-import type { PluginCaptureResult, TaskStatus } from "./types";
+import type { FailedCapture, PluginCaptureResult, TaskStatus } from "./types";
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -76,6 +76,44 @@ export const toTaskStatus = (result: unknown): TaskStatus => {
   return "passed";
 };
 
+/** One screenshot a task took, as `ScreenshotTool` reported it. */
+export type TaskCapture = {
+  name: string;
+  filepath?: string;
+  status: "passed" | FailedCapture["status"];
+};
+
+/**
+ * Correct a plugin's result with what its task actually captured.
+ *
+ * A plugin only has to say what it alone knows. Whether a screenshot passed is
+ * not that: a plugin that forgets to look at its variants, or returns nothing
+ * at all, would otherwise pass a run with a regression in it. The other way
+ * round it is trusted — a plugin may fail a task whose screenshots all match.
+ */
+export const withCaptureOutcome = (
+  result: unknown,
+  captures: readonly TaskCapture[],
+): unknown => {
+  const typed = isObject(result) ? (result as PluginCaptureResult) : {};
+  const failedScreenshots = captures.flatMap(({ name, status }) =>
+    status === "passed" ? [] : [{ name, status }],
+  );
+
+  if (typed.error != null || failedScreenshots.length === 0) {
+    return result;
+  }
+
+  return {
+    ...typed,
+    success: false,
+    skipped: false,
+    isNew: failedScreenshots.every(({ status }) => status === "new"),
+    filepath: typed.filepath ?? captures[0]?.filepath,
+    failedScreenshots,
+  } satisfies PluginCaptureResult;
+};
+
 /** Restrict `tasks` to those whose id matches the glob `filter`. */
 export function filterTasks(tasks: PluginTask[], filter: string): PluginTask[] {
   return tasks.filter((task) => path.matchesGlob(task.id, filter));
@@ -91,8 +129,10 @@ export function selectTasks(
 }
 
 /**
- * Baselines in `expected/` that have no counterpart in `actual/` — screenshots
- * that existed when the baseline was approved but were not captured this run.
+ * Baselines in `expected/` that have no counterpart in `actual/`.
+ *
+ * Only candidates for deletion: whether a screenshot is gone or merely was not
+ * captured is for `CaptureRunner` to tell, which knows what the run did.
  */
 export async function getDeletedScreenshots(
   outputDir: string,

@@ -190,6 +190,10 @@ export function generateFailureReportMessage(
           lines.push(`  ${chalk.red("Status:")} Failed (comparison failed)`);
         }
       }
+      // Which of the task's screenshots: a variant's name is not in the task id.
+      for (const { name, status } of result.failedScreenshots ?? []) {
+        lines.push(`  ${chalk.dim("Screenshot:")} ${name} (${status})`);
+      }
       if (!result.filepath && result.skipped !== true) {
         lines.push(`  ${chalk.red("Status:")} Failed (no filepath generated)`);
       }

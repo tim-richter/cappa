@@ -165,6 +165,7 @@ export default defineConfig({
 ```
 <outputDir>/
 ├── actual/                # freshly captured screenshots (cleared before each run)
+│   └── cappa-deleted.json # baselines the last run established are gone (only when there are any)
 ├── expected/              # approved baseline screenshots
 ├── diff/                  # diff images for changed screenshots (cleared before each run)
 ├── .cappa-manifest.json   # screenshot name → the capture task that produced it
@@ -172,6 +173,15 @@ export default defineConfig({
 ```
 
 Screenshot categories: `new`, `deleted`, `changed`, `passed`.
+
+`deleted` is never inferred from a missing capture, because approving it unlinks the baseline.
+`CaptureRunner.confirmDeleted` decides it and records it in `actual/cappa-deleted.json`
+(`screenshots/deletedBaselines.ts`); `collectScreenshots` drops every other baseline without a
+capture, and `listUncapturedBaselines` returns those (fresh checkout, filtered run, errored task).
+
+Whether a task passed is decided in core too: `ScreenshotTool` reports each capture's comparison to
+`CaptureRunner`, and `withCaptureOutcome` overrides the plugin's `success`/`isNew` with it, variants
+included (`result.failedScreenshots`).
 
 The manifest exists because a screenshot's name is a filename a plugin chose and a task id
 is that plugin's own address for it — `@cappa/plugin-storybook` writes

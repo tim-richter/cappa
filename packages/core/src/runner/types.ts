@@ -107,7 +107,19 @@ export type PluginCaptureResult = {
   filepath?: string;
   storyId?: string;
   storyName?: string;
+  /**
+   * The task's screenshots, variants included, that do not match a baseline.
+   * Set by the runner, which also derives `success` and `isNew` from it.
+   */
+  failedScreenshots?: FailedCapture[];
   [key: string]: unknown;
+};
+
+/** A screenshot a task took that differs from its baseline or has none. */
+export type FailedCapture = {
+  /** Relative path without `.png`, as in `Screenshot.name`. */
+  name: string;
+  status: "changed" | "new";
 };
 
 /** A task that did not produce a passing screenshot. */
@@ -139,7 +151,10 @@ export type RunSummary = {
   totalTasks: number;
   completedTasks: number;
   failedTasks: number;
-  /** Baselines in `expected/` with no matching `actual/` after the run. */
+  /**
+   * Baselines in `expected/` whose screenshot the run established is gone. One
+   * whose task errored or was filtered out is not among them.
+   */
   deletedScreenshots: string[];
   /** `false` when discovery produced nothing (or everything was filtered out). */
   anyTasksRan: boolean;

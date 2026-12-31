@@ -18,6 +18,7 @@ vi.mock("../filesystem", () => ({
 
 import { glob } from "node:fs/promises";
 import { collectScreenshots } from "./collectScreenshots";
+import { DELETED_FILENAME } from "./deletedBaselines";
 
 const outputDir = "/screenshots";
 
@@ -29,6 +30,14 @@ const mockGlob = (files: Record<string, string[]>) => {
       }
     }
   } as any);
+};
+
+/** Stand in for the list of deleted baselines a run left on disk. */
+const mockDeleted = (names: string[]) => {
+  readFileMock.mockImplementation((async (file: string) => {
+    if (path.basename(file) === DELETED_FILENAME) return JSON.stringify(names);
+    throw new Error("ENOENT");
+  }) as any);
 };
 
 /** Stand in for a `.cappa-manifest.json` on disk. */
@@ -65,6 +74,7 @@ describe("collectScreenshots", () => {
       ],
       diff: [`${outputDir}/diff/changed.png`],
     });
+    mockDeleted(["deleted"]);
 
     const screenshots = await collectScreenshots(outputDir);
 

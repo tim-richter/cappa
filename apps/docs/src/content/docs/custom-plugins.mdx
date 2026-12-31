@@ -56,6 +56,11 @@ export function myPlugin(): CappaPlugin {
 }
 ```
 
+Cappa decides whether a task passed from the screenshots it took through `screenshotTool`, variants
+included: one that differs from its baseline, or has none yet, fails the task whatever `execute`
+returns. Return `{ error: 'message' }` to fail a task for a reason of your own, or
+`{ skipped: true }` when it deliberately took no screenshot.
+
 Register the plugin in `cappa.config.ts` and iterate on the callbacks until they match your use
 case. Combine plugins to orchestrate complex capture flows without bloating the core CLI.
 

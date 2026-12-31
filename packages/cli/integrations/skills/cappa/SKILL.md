@@ -86,8 +86,10 @@ One line per non-passing screenshot: `<name>: <label> — <headline>`. Then, per
 - `new` (no baseline yet) → the screenshot is new. There are no crops — looking means reading the
   full-size image in `<outputDir>/actual/<name>.png`, so do it only if asked (and through an
   image-capable subagent if you cannot read images). Approving makes it the baseline.
-- `deleted` (baseline without a capture) → the story/page was removed or failed to capture. Check
-  capture output before approving: approving a deleted screenshot **deletes its baseline**.
+- `deleted` → the last capture established that the story/page or variant is gone. Approving it
+  **deletes its baseline**, so check that the removal was intended.
+- A warning that baselines "have no capture" → they are unverified, not passing: the capture was
+  filtered, or their task failed. Fix the `errors` and capture without `--filter`.
 
 Approving by verdict: `cappa agent approve --label intentional-likely --json` approves every changed
 screenshot whose current verdict has that label.
