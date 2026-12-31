@@ -6,12 +6,7 @@ import { imagesMatch } from "./compare/pixel";
 import { extractTextMetadata, injectTextMetadata } from "./features/png/util";
 import { mapWithConcurrency } from "./mapWithConcurrency";
 import { isPathInside, resolveInside } from "./paths";
-import type {
-  DiffConfig,
-  DiffMetadata,
-  DiffOptions,
-  Screenshot,
-} from "./types";
+import type { DiffMetadata, DiffOptions, Screenshot } from "./types";
 
 const APPROVE_SCREENSHOTS_CONCURRENCY = 8;
 
@@ -158,9 +153,7 @@ export class ScreenshotFileSystem {
       const matches = await imagesMatch(
         path.resolve(outputDir, screenshot.expectedPath),
         path.resolve(outputDir, screenshot.actualPath),
-        diff.type === "gmsd"
-          ? { threshold: diff.threshold }
-          : (diff as DiffConfig),
+        diff.type === "gmsd" ? {} : diff,
       );
 
       if (!matches) {

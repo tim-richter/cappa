@@ -1,4 +1,8 @@
-import type { ChangeRegion, InterpretResult, Screenshot } from "@cappa/core";
+import type {
+  ChangeRegion,
+  InterpretResult,
+  Screenshot,
+} from "@cappa/core/internal";
 import { describe, expect, it } from "vitest";
 import { describeChanges } from "./describeChanges";
 

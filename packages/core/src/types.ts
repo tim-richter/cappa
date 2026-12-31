@@ -89,12 +89,11 @@ export interface DiffConfig {
  */
 export interface DiffConfigGMSD {
   /**
-   * Matching threshold (0-1). Lower = more sensitive
-   * Default = 0.1
-   *
-   * This affects how similar a pixel needs to be in the reference image to be considered the same.
+   * The highest score that still passes. GMSD scores the image as a whole: 0
+   * for no difference, higher the more it differs, rarely above 0.35.
+   * @default 0.1
    */
-  threshold?: number;
+  maxScore?: number;
   /**
    * Downsample factor:
    * - 0: full resolution (no downsampling)
@@ -181,7 +180,9 @@ export type UserConfig = {
    */
   diff?: DiffOptions;
   /**
-   * The number of times to retry a screenshot if it fails
+   * How often to capture a screenshot again when it does not match its
+   * baseline, after the first attempt. `0` compares once.
+   * @default 1
    */
   retries?: number;
   /**

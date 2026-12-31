@@ -43,11 +43,11 @@
     "visual-testing"
   ],
   "dependencies": {
-    "@cappa/core": "workspace:*",
     "@cappa/logger": "workspace:*"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
+    "@cappa/core": "workspace:*",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "@vitest/ui": "catalog:",
@@ -55,5 +55,8 @@
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@cappa/core": "workspace:^"
   }
 }

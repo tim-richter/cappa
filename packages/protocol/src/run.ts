@@ -51,9 +51,12 @@ export const runTriggerSchema = z.object({
 
 export type RunTrigger = z.infer<typeof runTriggerSchema>;
 
+/** One or more `--filter` patterns. */
+export const filterSchema = z.union([z.string(), z.array(z.string())]);
+
 export const startRunRequestSchema = z.object({
   plugins: z.array(z.string()).optional(),
-  filter: z.string().optional(),
+  filter: filterSchema.optional(),
   taskIds: z.array(z.string()).optional(),
   clearActual: z.boolean().optional(),
   trigger: runTriggerSchema.optional(),
@@ -182,7 +185,7 @@ export const runEventSchema = z.discriminatedUnion("type", [
   z.object({
     ...eventBase,
     type: z.literal("filter:applied"),
-    filter: z.string().optional(),
+    filter: filterSchema.optional(),
     taskIds: z.array(z.string()).optional(),
     plugins: z.array(
       z.object({
@@ -288,7 +291,7 @@ export const watchEventSchema = z.discriminatedUnion("type", [
     ...watchEventBase,
     type: z.literal("watch:start"),
     paths: z.array(z.string()),
-    filter: z.string().optional(),
+    filter: filterSchema.optional(),
     debounceMs: z.number(),
   }),
   z.object({
@@ -314,7 +317,7 @@ export type WatchEventType = WatchEvent["type"];
 export const watchStatusSchema = z.object({
   active: z.boolean(),
   paths: z.array(z.string()),
-  filter: z.string().optional(),
+  filter: filterSchema.optional(),
   debounceMs: z.number(),
   startedAt: z.number().optional(),
   lastChange: watchChangeSchema.optional(),
@@ -324,7 +327,7 @@ export type WatchStatus = z.infer<typeof watchStatusSchema>;
 
 export const startWatchRequestSchema = z.object({
   paths: z.array(z.string()).optional(),
-  filter: z.string().optional(),
+  filter: filterSchema.optional(),
   debounceMs: z.number().optional(),
   maxTasks: z.number().optional(),
 });

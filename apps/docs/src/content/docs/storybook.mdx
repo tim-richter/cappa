@@ -21,7 +21,7 @@ pnpm add -D @cappa/plugin-storybook
 The plugin supports Storybook 9, 10 and 11.
 
 Next, register the plugin inside `cappa.config.ts` so that the CLI knows how to discover stories. The
-`storybookUrl` should point at the running Storybook server.
+`url` should point at the running Storybook server.
 
 ```ts
 import { defineConfig } from '@cappa/core';
@@ -31,7 +31,7 @@ export default defineConfig({
   outputDir: 'screenshots',
   plugins: [
     cappaPluginStorybook({
-      storybookUrl: 'http://localhost:6006',
+      url: 'http://localhost:6006',
     }),
   ],
 });
@@ -67,7 +67,7 @@ export default defineConfig({
   outputDir: 'screenshots',
   plugins: [
     cappaPluginStorybook({
-      storybookUrl: 'http://localhost:6006',
+      url: 'http://localhost:6006',
       includeStories: (s: StoryFilterContext) => minimatch(s.id, 'button--*'),
       excludeStories: (s: StoryFilterContext) => s.filePath.startsWith('Input/'),
     }),
@@ -84,7 +84,7 @@ export default defineConfig({
   logConsoleEvents: 'error',
   plugins: [
     cappaPluginStorybook({
-      storybookUrl: 'http://localhost:6006',
+      url: 'http://localhost:6006',
     }),
   ],
 });
@@ -211,7 +211,7 @@ export default defineConfig({
     command: 'pnpm storybook --ci',
     url: 'http://localhost:6006',
   },
-  plugins: [cappaPluginStorybook({ storybookUrl: 'http://localhost:6006' })],
+  plugins: [cappaPluginStorybook({ url: 'http://localhost:6006' })],
 });
 ```
 
@@ -225,7 +225,7 @@ output directory. It stops Storybook again when it is done. Pair it with `cappa 
 `cappa approve` to follow the normal approval workflow.
 
 Without a `webServer`, start Storybook yourself and keep it running so the plugin can connect to
-the `storybookUrl`.
+the `url`.
 
 Keep in mind that the dev server of storybook might introduce delays in the story loading. It is
 therefore recommended to build storybook before running cappa capture in CI, and then run cappa on
@@ -266,7 +266,7 @@ the project sources it watches anyway. Point `watchPaths` somewhere else when yo
 
 ```ts
 cappaPluginStorybook({
-  storybookUrl: 'http://localhost:6006',
+  url: 'http://localhost:6006',
   watchPaths: ['packages/ui/src/**/*.stories.tsx'],
 });
 ```
@@ -292,7 +292,7 @@ more specific one wins, option by option:
 
 ```ts title="cappa.config.ts"
 cappaPluginStorybook({
-  storybookUrl: 'http://localhost:6006',
+  url: 'http://localhost:6006',
   wait: { waitForNetworkIdle: true },
 });
 ```
@@ -334,7 +334,7 @@ them (see [Wire up the Storybook addon](#wire-up-the-storybook-addon) for what C
 | `args` | Storybook args to render the story with, merged over `storybook.args` from `cappa.config.ts`. | `{}` |
 | `globals` | Storybook globals to render the story with, merged over `storybook.globals` from `cappa.config.ts`. | `{}` |
 | `variants` | Additional screenshots to capture with overrides. | `[]` |
-| `diff` | Override the global diff configuration for this story. Supports both `{ type: "pixel", ... }` and `{ type: "gmsd", ... }`. | Inherits global `diff` from `cappa.config.ts` |
+| `diff` | Override the global diff configuration for this story. Supports both `{ type: "pixel", ... }` and `{ type: "gmsd", ... }`. A different `type` than the config starts from that type's defaults. | Inherits global `diff` from `cappa.config.ts` |
 
 <Tabs syncKey="csf">
   <TabItem label="CSF 3">
@@ -348,7 +348,7 @@ export const Primary = {
       diff: {
         // Switch this story to gmsd
         type: "gmsd",
-        threshold: 0.2,
+        maxScore: 0.2,
         downsample: 1,
       },
       variants: [
@@ -388,7 +388,7 @@ export const Primary = meta.story({
       diff: {
         // Switch this story to gmsd
         type: "gmsd",
-        threshold: 0.2,
+        maxScore: 0.2,
         downsample: 1,
       },
       variants: [
@@ -645,7 +645,7 @@ Then pin the baseline theme in your config and add one variant for the other:
 export default defineConfig({
   plugins: [
     cappaPluginStorybook({
-      storybookUrl: 'http://localhost:6006',
+      url: 'http://localhost:6006',
       storybook: { globals: { theme: 'light' } },
     }),
   ],

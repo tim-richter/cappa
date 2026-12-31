@@ -45,7 +45,7 @@ cappa capture --json
   - `results[]` are screenshots that differ from their baseline (`changed`, `new`, `deleted`). They
     are what `cappa agent check` reviews.
   - Exit code 1 with an empty `errors[]` just means screenshots differ — expected, not a failure.
-- To re-capture only some screenshots: `cappa capture --json --filter "<glob over task ids>"`.
+- To re-capture only some screenshots: `cappa capture --json --filter "<task id, part of one, or glob>"`.
   Task ids are in `results[].taskId`, e.g. `example-button--primary` for Storybook. A filtered
   capture replaces only the screenshots it captures; everything else keeps its last capture.
 - Skip this step if the user only asked to review what is already captured.
@@ -100,7 +100,7 @@ screenshot whose current verdict has that label.
   `intentional-likely` first. Pass `--allow-regression` only when the user explicitly tells you to
   approve that regression.
 - `cappa agent approve` matches names exactly. Don't use plain `cappa approve` — its `--filter`
-  is a substring match and approves far more than you intend.
+  also takes parts of names and globs, and can approve more than you intend.
 - Never edit files under `expected/`, `actual/`, `diff/` or `.cappa-agent/` by hand — verdicts
   go through `cappa agent judge`.
 - Never hand-roll crops, image diffs or pixel forensics (ImageMagick, scripts). Cappa's crops are

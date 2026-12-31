@@ -22,15 +22,19 @@ i [4/4] captured fixture-delta
  │                                                                          │
  │    Task ID: fixture-alpha                                                │
  │    Status: New screenshot (no baseline — run 'cappa approve' to accept)  │
+ │    Screenshot: alpha (new)                                               │
  │                                                                          │
  │    Task ID: fixture-beta                                                 │
  │    Status: New screenshot (no baseline — run 'cappa approve' to accept)  │
+ │    Screenshot: beta (new)                                                │
  │                                                                          │
  │    Task ID: fixture-gamma                                                │
  │    Status: New screenshot (no baseline — run 'cappa approve' to accept)  │
+ │    Screenshot: gamma (new)                                               │
  │                                                                          │
  │    Task ID: fixture-delta                                                │
  │    Status: New screenshot (no baseline — run 'cappa approve' to accept)  │
+ │    Screenshot: delta (new)                                               │
  │                                                                          │
  ╰──────────────────────────────────────────────────────────────────────────╯
 

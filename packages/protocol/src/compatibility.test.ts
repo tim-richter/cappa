@@ -1,5 +1,5 @@
-import type * as core from "@cappa/core";
-import { ENGINE_ERROR_CODES } from "@cappa/core";
+import type * as core from "@cappa/core/internal";
+import { ENGINE_ERROR_CODES } from "@cappa/core/internal";
 import { describe, expect, it } from "vitest";
 import type * as protocol from "./index";
 import {

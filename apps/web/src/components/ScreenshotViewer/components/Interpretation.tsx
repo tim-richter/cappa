@@ -1,4 +1,4 @@
-import type { ChangeRegion, InterpretResult } from "@cappa/core";
+import type { ChangeRegion, InterpretResult } from "@cappa/core/internal";
 import { Badge } from "@ui/components/badge";
 import { cn } from "@ui/lib/utils";
 

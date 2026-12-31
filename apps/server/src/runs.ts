@@ -1,4 +1,7 @@
-import { isRunInProgressError, isUnknownTargetsError } from "@cappa/core";
+import {
+  isRunInProgressError,
+  isUnknownTargetsError,
+} from "@cappa/core/internal";
 import { ERROR_CODES, startRunRequestSchema } from "@cappa/protocol";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";

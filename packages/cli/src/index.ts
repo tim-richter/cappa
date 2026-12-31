@@ -82,8 +82,8 @@ program
   .command("approve")
   .description("Approve screenshots")
   .option(
-    "-f, --filter <filter...>",
-    "only approve screenshots whose name includes the provided filter value(s)",
+    "-f, --filter <pattern...>",
+    "only approve screenshots whose name or task id is, contains or (as a glob) matches a pattern",
   )
   .action(approve);
 

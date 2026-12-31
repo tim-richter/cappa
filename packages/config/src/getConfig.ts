@@ -8,11 +8,12 @@ import {
   resolveDeterministic,
   resolveWebServerConfig,
   type UserConfig,
-} from "@cappa/core";
+} from "@cappa/core/internal";
 import { getLogger } from "@cappa/logger";
 import { getPlugins, isPromise } from "./getPlugins";
 import type { ConfigResult } from "./loadConfig";
 import { loadConfig } from "./loadConfig";
+import { validateConfig } from "./validateConfig";
 
 /**
  * A config with every default applied.
@@ -85,6 +86,8 @@ export async function getConfig(
     throw new Error("Invalid configuration: no valid config found");
   }
 
+  validateConfig(userConfig);
+
   const diffConfig: UserConfig["diff"] = (() => {
     if (userConfig.diff?.type !== "gmsd") {
       return {
@@ -100,7 +103,7 @@ export async function getConfig(
 
     return {
       type: "gmsd",
-      threshold: userConfig.diff.threshold ?? 0.1,
+      maxScore: userConfig.diff.maxScore ?? 0.1,
       downsample: userConfig.diff.downsample ?? 0,
       c: userConfig.diff.c ?? 170,
     };
@@ -108,8 +111,8 @@ export async function getConfig(
 
   const configWithDefaults = {
     outputDir: userConfig.outputDir || "./screenshots",
-    retries: userConfig.retries || 2,
-    concurrency: userConfig.concurrency || 1,
+    retries: userConfig.retries ?? 1,
+    concurrency: userConfig.concurrency ?? 1,
     logConsoleEvents: userConfig.logConsoleEvents ?? true,
     diff: diffConfig,
     plugins: userConfig.plugins ? await getPlugins(userConfig.plugins) : [],

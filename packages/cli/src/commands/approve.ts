@@ -1,6 +1,10 @@
 import { getConfig } from "@cappa/config";
 import type { Screenshot } from "@cappa/core";
-import { collectScreenshots, ScreenshotFileSystem } from "@cappa/core";
+import {
+  collectScreenshots,
+  matchFilter,
+  ScreenshotFileSystem,
+} from "@cappa/core/internal";
 import { getLogger } from "@cappa/logger";
 import { warnAboutUncaptured } from "../utils/uncaptured";
 
@@ -23,25 +27,23 @@ export const approve = async (options: { filter?: string[] }) => {
     return;
   }
 
-  const filters =
-    options.filter?.map((filter: string) => filter.toLowerCase()) ?? [];
+  const { filter } = options;
 
-  if (filters.length > 0) {
-    logger.debug(
-      `Filtering actual screenshots by filter: ${filters.join(", ")}`,
-    );
+  if (filter) {
+    logger.debug(`Filtering screenshots by: ${filter.join(", ")}`);
 
-    screenshotsToApprove = filterScreenshots(screenshotsToApprove, filters);
+    screenshotsToApprove = filterScreenshots(screenshotsToApprove, filter);
 
     if (screenshotsToApprove.length === 0) {
-      logger.warn("No screenshots matched the provided filter(s)");
+      logger.error(`No screenshot matches --filter ${filter.join(" ")}`);
+      process.exitCode = 1;
       return;
     }
   }
 
   await fileSystem.approveScreenshots(screenshotsToApprove, config.diff);
 
-  if (filters.length > 0) {
+  if (filter) {
     logger.success(
       `${screenshotsToApprove.length} screenshot(s) approved (filtered)`,
     );
@@ -50,17 +52,16 @@ export const approve = async (options: { filter?: string[] }) => {
   }
 };
 
+/**
+ * By name and by task: the filter of a capture then approves what it captured,
+ * variants included.
+ */
 export const filterScreenshots = (
   screenshots: Screenshot[],
-  filters: string[],
-) => {
-  return screenshots.filter((screenshot) => {
-    return filters.some((filter: string) => {
-      const nameMatches = screenshot.name.toLowerCase().includes(filter);
-      const pathMatches =
-        "actualPath" in screenshot &&
-        screenshot.actualPath?.toLowerCase().includes(filter);
-      return nameMatches || pathMatches;
-    });
-  });
-};
+  filter: string[],
+): Screenshot[] =>
+  matchFilter(
+    screenshots,
+    filter.map((pattern) => pattern.replace(/\.png$/i, "")),
+    ({ name, taskId }) => [name, taskId],
+  );

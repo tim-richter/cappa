@@ -94,9 +94,13 @@ const defaultPixelDiffConfig: DiffOptionsPixel = {
   maxDiffPercentage: 0,
 };
 
+/** Ignoring it would compare against the default without saying so. */
+const GMSD_THRESHOLD_RENAMED =
+  'diff.threshold only applies to type "pixel". For "gmsd", the limit is now called maxScore.';
+
 const defaultGMSDDiffConfig: DiffOptionsGMSD = {
   type: "gmsd",
-  threshold: 0.1,
+  maxScore: 0.1,
   downsample: 0,
   c: 170,
 };
@@ -357,7 +361,7 @@ class ScreenshotTool {
 
     this.baseLogger = getLogger();
     this.logger = this.baseLogger;
-    this.retries = options.retries || 2;
+    this.retries = options.retries ?? 1;
     this.filesystem = new ScreenshotFileSystem(this.outputDir);
   }
 
@@ -407,18 +411,19 @@ class ScreenshotTool {
       return base;
     }
 
-    if (override.type === "gmsd" || base.type === "gmsd") {
-      const gmsdBase: DiffOptionsGMSD =
-        base.type === "gmsd" ? base : defaultGMSDDiffConfig;
+    // The other algorithm's settings mean nothing to this one, so switching
+    // starts from its defaults.
+    const type = override.type ?? base.type;
+    const merged =
+      type === base.type
+        ? { ...base, ...override, type }
+        : this.resolveDiffOptions({ ...override, type } as DiffOptions);
 
-      return { ...gmsdBase, ...override, type: "gmsd" };
+    if (type === "gmsd" && (merged as DiffConfig).threshold !== undefined) {
+      throw new Error(GMSD_THRESHOLD_RENAMED);
     }
 
-    return {
-      ...(base as DiffOptionsPixel),
-      ...(override as DiffOptionsPixel),
-      type: "pixel",
-    };
+    return merged as DiffOptions;
   }
 
   /**
@@ -1051,7 +1056,7 @@ class ScreenshotTool {
         describePixelRatioMismatch(pixelRatio.expected, pixelRatio.actual),
       );
     }
-    const attempts = ratioMismatch ? 1 : this.retries;
+    const attempts = ratioMismatch ? 1 : this.retries + 1;
 
     for (let i = 0; i < attempts; i++) {
       try {
@@ -1083,7 +1088,7 @@ class ScreenshotTool {
         if (i === attempts - 1 && !comparisonResult.passed) {
           if (!ratioMismatch) {
             this.logger.error(
-              `Failed to match screenshot after ${this.retries} retries`,
+              `Failed to match screenshot after ${attempts} attempt(s)`,
             );
             const elsewhere = describeEnvironmentMismatch(
               await readEnvironment(referenceImage),
@@ -1117,7 +1122,7 @@ class ScreenshotTool {
         }
       } catch (error) {
         this.logger.error(
-          `Error taking screenshot after ${i + 1} retries:`,
+          `Error taking screenshot on attempt ${i + 1} of ${attempts}:`,
           (error as Error).message,
         );
       }

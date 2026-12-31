@@ -1,4 +1,4 @@
-import type { RunDetail } from "@cappa/core";
+import type { RunDetail } from "@cappa/core/internal";
 import { describe, expect, it } from "vitest";
 import { buildCaptureJsonReport } from "./captureReport";
 

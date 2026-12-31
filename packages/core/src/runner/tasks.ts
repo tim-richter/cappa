@@ -1,5 +1,6 @@
 import { glob } from "node:fs/promises";
 import path from "node:path";
+import { type Filter, matchFilter } from "../filter";
 import type { PluginTask } from "../plugin";
 import type { FailedCapture, PluginCaptureResult, TaskStatus } from "./types";
 
@@ -122,9 +123,9 @@ export const withTaskError = (result: unknown, error: string): unknown => {
     : ({ ...typed, success: false, error } satisfies PluginCaptureResult);
 };
 
-/** Restrict `tasks` to those whose id matches the glob `filter`. */
-export function filterTasks(tasks: PluginTask[], filter: string): PluginTask[] {
-  return tasks.filter((task) => path.matchesGlob(task.id, filter));
+/** Restrict `tasks` to those whose id matches `filter` — see `matchFilter`. */
+export function filterTasks(tasks: PluginTask[], filter: Filter): PluginTask[] {
+  return matchFilter(tasks, filter, (task) => [task.id]);
 }
 
 /** Restrict `tasks` to an explicit set of ids. */

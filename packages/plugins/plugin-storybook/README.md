@@ -20,7 +20,7 @@ and in your repo.
 ## Installation
 
 ```bash
-npm install -D @cappa/cli @cappa/plugin-storybook
+npm install -D @cappa/cli @cappa/core @cappa/plugin-storybook
 ```
 
 ## Setup
@@ -35,7 +35,7 @@ export default defineConfig({
   outputDir: 'screenshots',
   plugins: [
     cappaPluginStorybook({
-      storybookUrl: 'http://localhost:6006',
+      url: 'http://localhost:6006',
     }),
   ],
 });
@@ -77,7 +77,7 @@ to baselines.
 
 | Option | Description |
 | --- | --- |
-| `storybookUrl` | URL of the running Storybook instance (required) |
+| `url` | URL of the running Storybook instance (required) |
 | `includeStories` | Predicate `(story) => boolean`; only matching stories are captured |
 | `excludeStories` | Predicate `(story) => boolean`; applied after `includeStories` |
 | `defaultViewport` | Fallback viewport when a story does not define its own |

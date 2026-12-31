@@ -3,4 +3,4 @@
 "@cappa/core": minor
 ---
 
-Add `wait: { waitForNetworkIdle, waitForSelector, waitForTimeout }` to the plugin options, stories and variants. The plugin's documented `waitForSelector` and `waitForTimeout` options, which had no effect, now work too, but are deprecated in favour of `wait`.
+Add `wait: { waitForNetworkIdle, waitForSelector, waitForTimeout }` to the plugin options, stories and variants. It replaces the plugin's documented `waitForSelector` and `waitForTimeout` options, which had no effect and now fail with an error that names the new ones.

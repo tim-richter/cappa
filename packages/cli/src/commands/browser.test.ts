@@ -22,8 +22,8 @@ const { getConfigMock, removeMock, removeImagesMock, buildMock, versionMock } =
   }));
 
 vi.mock("@cappa/config", () => ({ getConfig: getConfigMock }));
-vi.mock("@cappa/core", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@cappa/core")>()),
+vi.mock("@cappa/core/internal", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@cappa/core/internal")>()),
   removePlaywrightContainers: removeMock,
   removePlaywrightImages: removeImagesMock,
   buildPlaywrightImage: buildMock,

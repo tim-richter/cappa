@@ -487,12 +487,24 @@ export class CaptureRunner {
 
     const applied: { plugin: string; before: number; after: number }[] = [];
 
+    // Over every plugin's tasks at once: an exact id in one of them means that
+    // task alone, not also what contains it in another.
+    const matching =
+      request.filter === undefined
+        ? undefined
+        : new Set(
+            filterTasks(
+              pluginTasks.flatMap(({ tasks }) => tasks),
+              request.filter,
+            ),
+          );
+
     for (const entry of pluginTasks) {
       const before = entry.tasks.length;
       let tasks = entry.tasks;
 
-      if (request.filter !== undefined) {
-        tasks = filterTasks(tasks, request.filter);
+      if (matching) {
+        tasks = tasks.filter((task) => matching.has(task));
       }
       if (request.taskIds !== undefined) {
         tasks = selectTasks(tasks, request.taskIds);

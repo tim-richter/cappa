@@ -3,7 +3,7 @@ import {
   type LocalEngineOptions,
   type RunnablePlugin,
   resolveBrowserConfig,
-} from "@cappa/core";
+} from "@cappa/core/internal";
 import type { ResolvedUserConfig } from "./getConfig";
 
 /**

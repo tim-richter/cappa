@@ -109,7 +109,8 @@ interface StorybookStoriesResponse {
 }
 
 export interface StorybookPluginOptions {
-  storybookUrl: string;
+  /** Where the running Storybook is, e.g. `http://localhost:6006`. */
+  url: string;
   /**
    * Optional predicate to include stories. If provided, only stories for which
    * it returns true are included. Example: (s) => s.id === 'button--primary'
@@ -132,10 +133,6 @@ export interface StorybookPluginOptions {
    * variant can override them with its own `wait` parameter.
    */
   wait?: StoryWaitOptions;
-  /** @deprecated Use `wait.waitForSelector`. */
-  waitForSelector?: string;
-  /** @deprecated Use `wait.waitForTimeout`. */
-  waitForTimeout?: number;
   storybook?: StorybookRenderOptions;
   /**
    * Crop every story's screenshot to the content it renders instead of the
@@ -157,15 +154,12 @@ export interface StorybookPluginOptions {
   watchPaths?: string[];
 }
 
-/** The plugin-level `wait`, over the flat options it replaces. */
-function pluginWait(options?: StorybookPluginOptions): StoryWaitOptions {
-  const { wait, waitForSelector, waitForTimeout } = options ?? {};
-  return {
-    ...(waitForSelector !== undefined ? { waitForSelector } : {}),
-    ...(waitForTimeout !== undefined ? { waitForTimeout } : {}),
-    ...wait,
-  };
-}
+/** Options that have moved, and what they are called now. */
+const RENAMED_OPTIONS = {
+  storybookUrl: "url",
+  waitForSelector: "wait.waitForSelector",
+  waitForTimeout: "wait.waitForTimeout",
+};
 
 /** Whether an options object was given and actually carries something. */
 function hasEntries(value?: Record<string, unknown>) {
@@ -193,6 +187,15 @@ function createLatch<T>() {
 export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
   options,
 ) => {
+  // Thrown while the config loads, not once a capture has started.
+  for (const [before, now] of Object.entries(RENAMED_OPTIONS)) {
+    if (options && before in options) {
+      throw new Error(
+        `cappaPluginStorybook: the \`${before}\` option is now called \`${now}\`.`,
+      );
+    }
+  }
+
   // One warning per run: a missing addon affects every story the same way.
   let warnedMissingAddon = false;
 
@@ -205,14 +208,14 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
       if (!options) {
         throw new Error("Storybook plugin options are required");
       }
-      if (!options.storybookUrl) {
-        throw new Error("storybookUrl is required");
+      if (!options.url) {
+        throw new Error("url is required");
       }
 
       const logger = getLogger();
 
       const {
-        storybookUrl,
+        url: storybookUrl,
         includeStories,
         excludeStories,
         storybook: defaultStorybookOptions,
@@ -427,7 +430,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
           hasEntries(storyParameters?.args) ||
           hasEntries(storyParameters?.globals)
             ? buildStorybookIframeUrl({
-                baseUrl: options?.storybookUrl || "",
+                baseUrl: options?.url || "",
                 storyId: story.id,
                 viewMode: defaultStorybookOptions?.viewMode,
                 args: storyArgs,
@@ -446,7 +449,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
         }
 
         const storyWait: StoryWaitOptions = {
-          ...pluginWait(options),
+          ...options?.wait,
           ...storyParameters?.wait,
         };
         // Every navigation renders the story — and runs its play function —
@@ -507,7 +510,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
             label: variant.label,
             filename: variantFilename,
             url: buildStorybookIframeUrl({
-              baseUrl: options?.storybookUrl || "",
+              baseUrl: options?.url || "",
               storyId: story.id,
               viewMode: defaultStorybookOptions?.viewMode,
               args: mergedArgs,

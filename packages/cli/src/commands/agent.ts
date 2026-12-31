@@ -10,7 +10,7 @@ import {
   VERDICT_LABELS,
   type VerdictLabel,
   writeAgentVerdict,
-} from "@cappa/core";
+} from "@cappa/core/internal";
 import { getLogger } from "@cappa/logger";
 import chalk from "chalk";
 import { type Command, InvalidArgumentError } from "commander";

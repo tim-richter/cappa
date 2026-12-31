@@ -5,7 +5,7 @@ import {
   removePlaywrightContainers,
   removePlaywrightImages,
   resolveContainerOptions,
-} from "@cappa/core";
+} from "@cappa/core/internal";
 import { getLogger } from "@cappa/logger";
 import type { Command } from "commander";
 

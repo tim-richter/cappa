@@ -39,7 +39,9 @@ cappa/
 ## Key Packages
 
 ### `@cappa/core`
-The foundational library. Core exports:
+The foundational library. The root export is the public API: what a config or a custom plugin needs (`src/index.ts`: `defineConfig`, `playwright`, `attachConsoleLogging` and types). Everything else below is exported from `@cappa/core/internal` (`src/internal.ts`), which cappa's own packages use and which semver does not cover. Shipped plugins only use the root, as `@cappa/core` is their peer dependency.
+
+Main parts:
 - `ScreenshotTool` — initialises Playwright browser, manages page pool, captures screenshots, compares them against baselines
 - `ScreenshotFileSystem` — manages `actual/`, `expected/`, and `diff/` directories inside `outputDir`
 - `defineConfig` — type helper for `cappa.config.ts`
@@ -47,7 +49,7 @@ The foundational library. Core exports:
 - `compareImagesGMSD` / `imagesMatchGMSD` — GMSD perceptual comparison (via `@blazediff/gmsd`)
 - All public types (`UserConfig`, `Plugin`, `PluginDef`, `Screenshot`, etc.)
 
-Build output: `dist/index.mjs` (ESM) and `dist/index.cjs` (CJS). Peer dep: `playwright-core ^1.55`.
+Build output: ESM (`.mjs`) and CJS (`.cjs`) of `index`, `internal` and `playwright` in `dist/`. Peer dep: `playwright-core ^1.55`.
 
 ### `@cappa/cli`
 The published CLI binary (`cappa`). Commands:
@@ -55,7 +57,7 @@ The published CLI binary (`cappa`). Commands:
 - `capture --ci` — CI mode; also fires `onFail` callback after capture
 - `capture --json` — one JSON summary on stdout (`errors` = broken tasks, `results` = screenshots that differ); logs muted, warnings/errors on stderr
 - `review` — opens the review UI (starts `@cappa/server`)
-- `approve [--filter <name>]` — promotes `actual/` screenshots to `expected/`
+- `approve [--filter <pattern...>]` — promotes `actual/` screenshots to `expected/`; `capture` takes the same filter, and both exit 1 when nothing matches
 - `status` — shows diff summary
 - `agent check|judge|approve|init` — visual review for coding agents: judgment requests with region crops for every change, exact-name approval, skill install for Claude Code / Agent Skills / OpenCode (sources in `packages/cli/integrations/`; `{{cappa}}` is replaced with the project's runner at install)
 - `init` — scaffolds `cappa.config.ts` in the current directory
@@ -110,7 +112,7 @@ import { cappaPluginStorybook } from '@cappa/plugin-storybook';
 
 export default defineConfig({
   outputDir: './screenshots',    // default: './screenshots'
-  retries: 2,                    // default: 2
+  retries: 1,                    // default: 1 (attempts after the first; 0 compares once)
   concurrency: 1,                // default: 1 (number of parallel browser contexts)
   logConsoleEvents: true,        // default: true; or 'error' | 'warn' | ...
   diff: {
@@ -219,7 +221,7 @@ pnpm release      # builds all + changeset publish
 - Include a changeset file with appropriate changes documented
 
 ### Workspace Dependencies
-- Use `workspace:*` for internal package references
+- Use `workspace:*` for internal package references; `@cappa/core` in a plugin is a `workspace:^` peer dependency
 - Use the pnpm catalog for shared external dependency versions
 
 ## Package Publishing

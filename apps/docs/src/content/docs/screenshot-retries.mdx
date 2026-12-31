@@ -9,7 +9,7 @@ identical browser state while avoiding the cost of reopening the story or route.
 
 ## How the retry loop works
 
-The core screenshot tool makes up to `retries` attempts for every capture. Each pass captures a fresh
+The core screenshot tool captures once, and up to `retries` more times when the result does not match. Each pass captures a fresh
 image and compares it with the reference using the same diffing pipeline that powers the rest of the
 CLI. A retry only happens when the diff returns mismatched pixels—dimension mismatches end the loop
 immediately so that you can investigate layout shifts without waiting for unnecessary attempts.
@@ -25,9 +25,10 @@ you can review what changed rather than silently swallowing the failure.
 
 ## Configure the number of retries
 
-The retry budget is controlled by the `retries` option in `cappa.config.ts`. The value represents the
-total number of attempts that will be made for each screenshot (the default is `2`). Increase it when
-you need extra buffer for slower components or reduce it to fail fast in deterministic environments.
+The retry budget is controlled by the `retries` option in `cappa.config.ts`. The value is
+how often a screenshot is captured again after a first attempt that did not match (the default is
+`1`). Increase it when you need extra buffer for slower components, or set it to `0` to compare once and
+fail fast in deterministic environments.
 
 ```ts
 import { defineConfig } from '@cappa/core';

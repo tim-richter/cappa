@@ -10,7 +10,7 @@ export type CompareOptions = Pick<GmsdOptions, "downsample" | "c">;
 export interface CompareResult {
   gmsd: number;
   diffBuffer?: Buffer; // PNG buffer of the diff image
-  passed: boolean; // Whether the comparison passed based on threshold
+  passed: boolean; // Whether the comparison passed based on `maxScore`
   error?: string; // Error message if the comparison failed
   /**
    * Whether the images have different sizes. Both are then scored on a canvas
@@ -78,7 +78,7 @@ export async function compareImagesGMSD(
     return {
       gmsd: score,
       diffBuffer,
-      passed: score <= (options.threshold ?? 0.1),
+      passed: score <= (options.maxScore ?? 0.1),
     };
   } catch (error) {
     getLogger().error((error as Error).message || "Unknown error");

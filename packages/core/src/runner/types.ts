@@ -1,3 +1,4 @@
+import type { Filter } from "../filter";
 import type { PluginTask, PluginWatch } from "../plugin";
 
 /**
@@ -59,8 +60,8 @@ export type RunTrigger = {
 export type StartRunRequest = {
   /** Restrict the run to these plugin names. Omit to run every plugin. */
   plugins?: string[];
-  /** Glob matched against task ids (`path.matchesGlob` semantics). */
-  filter?: string;
+  /** Patterns matched against task ids — see `matchFilter`. */
+  filter?: Filter;
   /** Explicit task ids to capture. Ids not discovered are ignored. */
   taskIds?: string[];
   /**
@@ -205,7 +206,7 @@ export type RunEvent =
     })
   | (RunEventBase & {
       type: "filter:applied";
-      filter?: string;
+      filter?: Filter;
       taskIds?: string[];
       plugins: { plugin: string; before: number; after: number }[];
     })

@@ -14,8 +14,8 @@ import type {
   Target,
   WatchEvent,
   WatchStatus,
-} from "@cappa/core";
-import { WatchInProgressError } from "@cappa/core";
+} from "@cappa/core/internal";
+import { WatchInProgressError } from "@cappa/core/internal";
 import { vi } from "vitest";
 
 /**
