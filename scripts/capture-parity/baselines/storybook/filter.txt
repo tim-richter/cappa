@@ -22,21 +22,6 @@ i [3/4] captured example-button--large
 
 i [4/4] captured example-button--small
 √ Plugin StorybookPlugin completed: 4 results
+√ All plugins completed successfully in <duration>
 
- ╭────────Failed Screenshots──────────╮
- │                                    │
- │  Total failures: 4                 │
- │                                    │
- │                                    │
- │  Deleted baselines:                │
- │    Name: example/page/loggedin     │
- │    Name: example/page/loggedout    │
- │    Name: example/header/loggedin   │
- │    Name: example/header/loggedout  │
- │                                    │
- ╰────────────────────────────────────╯
-
-
- ERROR  One or more screenshots failed in <duration>. See report above for details.
-
---- exit code: 1
+--- exit code: 0

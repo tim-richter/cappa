@@ -7,10 +7,11 @@ import { getLogger } from "@cappa/logger";
 import type { PageEntry, PagesPluginOptions } from "./types";
 import {
   applyWaitStrategy,
+  assertDistinctFilenames,
   deriveFilenameFromUrl,
   freezeUI,
+  pageFilename,
   resolveWaitStrategy,
-  sanitizeName,
   waitForVisualIdle,
 } from "./util";
 
@@ -37,7 +38,9 @@ import {
  * });
  * ```
  */
-export const cappaPluginPages: Plugin<PagesPluginOptions> = (options) => {
+export const cappaPluginPages: Plugin<PagesPluginOptions, PageEntry> = (
+  options,
+) => {
   return {
     name: "PagesPlugin",
     description: "Takes screenshots of a list of URLs",
@@ -59,6 +62,8 @@ export const cappaPluginPages: Plugin<PagesPluginOptions> = (options) => {
       }
 
       const logger = getLogger();
+
+      assertDistinctFilenames(options.pages);
 
       const tasks = options.pages.map((entry) => {
         const name =
@@ -122,9 +127,7 @@ export const cappaPluginPages: Plugin<PagesPluginOptions> = (options) => {
           mask?.map((selector: string) => page.locator(selector));
 
         // Build the filename
-        const filename = entry.name
-          ? sanitizeName(entry.name)
-          : deriveFilenameFromUrl(entry.url);
+        const filename = pageFilename(entry);
 
         const screenshotSettings = {
           fullPage: mergedOptions.fullPage,

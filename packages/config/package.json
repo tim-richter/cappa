@@ -1,9 +1,12 @@
 {
   "name": "@cappa/config",
-  "version": "0.5.2",
+  "version": "1.0.0-rc.0",
   "description": "Loads and resolves cappa.config.ts",
   "type": "module",
   "license": "MIT",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "author": "Tim Richter",
   "repository": {
     "type": "git",

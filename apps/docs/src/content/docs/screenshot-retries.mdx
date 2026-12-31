@@ -9,15 +9,15 @@ identical browser state while avoiding the cost of reopening the story or route.
 
 ## How the retry loop works
 
-The core screenshot tool makes up to `retries` attempts for every capture. Each pass captures a fresh
+The core screenshot tool captures once, and up to `retries` more times when the result does not match. Each pass captures a fresh
 image and compares it with the reference using the same diffing pipeline that powers the rest of the
 CLI. A retry only happens when the diff returns mismatched pixels—dimension mismatches end the loop
 immediately so that you can investigate layout shifts without waiting for unnecessary attempts.
 
-Retries use incremental backoff to give the UI time to settle. The first attempt runs immediately,
-and every additional attempt waits `500ms`, doubling each time, plus any `delay` that was configured
-for the screenshot. For example, with the default settings the second attempt waits `500ms` and the
-third waits `1,500ms` before recapturing.
+Retries use incremental backoff to give the UI time to settle. The first attempt only waits for the
+`delay` configured for the screenshot, if any. Every additional attempt waits that `delay` plus
+`500ms`, doubling each time: without a `delay`, the second attempt waits `500ms` and the third
+`1,000ms` before recapturing.
 
 Cappa logs the outcome of every attempt. Successful comparisons exit the loop and save the passing
 result. When the final attempt still fails, the tool logs the mismatch and returns the latest diff so
@@ -25,9 +25,10 @@ you can review what changed rather than silently swallowing the failure.
 
 ## Configure the number of retries
 
-The retry budget is controlled by the `retries` option in `cappa.config.ts`. The value represents the
-total number of attempts that will be made for each screenshot (the default is `2`). Increase it when
-you need extra buffer for slower components or reduce it to fail fast in deterministic environments.
+The retry budget is controlled by the `retries` option in `cappa.config.ts`. The value is
+how often a screenshot is captured again after a first attempt that did not match (the default is
+`1`). Increase it when you need extra buffer for slower components, or set it to `0` to compare once and
+fail fast in deterministic environments.
 
 ```ts
 import { defineConfig } from '@cappa/core';
@@ -38,6 +39,6 @@ export default defineConfig({
 });
 ```
 
-The configured `delay` for a screenshot is added to the backoff window on every retry. This gives you
+The configured `delay` for a screenshot applies to every attempt, the first one included. This gives you
 fine-grained control over how long Cappa waits for dynamic effects—such as transitions or async data
 loading—before capturing a fresh frame.

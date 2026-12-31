@@ -226,14 +226,4 @@ export const handlers = [
       prev: "5",
     });
   }),
-
-  http.post("/api/screenshots/:id", ({ params }) => {
-    return HttpResponse.json<Screenshot>({
-      name: params.id as string,
-      id: params.id as string,
-      category: "new",
-      actualPath: "/images/4a.png",
-      approved: true,
-    });
-  }),
 ];

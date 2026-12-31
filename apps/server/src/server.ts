@@ -1,15 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { CaptureEngine } from "@cappa/core";
+import type { CaptureEngine } from "@cappa/core/internal";
 import {
   ASSET_PREFIX,
   type Capabilities,
   PROTOCOL_VERSION,
-  TOKEN_HEADER,
 } from "@cappa/protocol";
 import compress from "@fastify/compress";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
+import { requireToken } from "./auth";
+import { setCacheHeaders, thumbnailsPlugin } from "./images";
 import { runsPlugin } from "./runs";
 import { screenshotsPlugin } from "./screenshots";
 import { isLoopbackHost, resolveFromHere } from "./util";
@@ -46,7 +47,7 @@ export interface StartServerOptions {
    */
   readOnly?: boolean;
   /**
-   * Shared secret required on every `/api/*` request.
+   * Shared secret required on every `/api/*` request and screenshot image.
    *
    * Omit for a loopback bind. Anything reachable from the network must set one:
    * this server drives a real browser and writes to disk.
@@ -76,21 +77,7 @@ export async function createServer(opts: StartServerOptions) {
   await app.register(compress);
 
   if (opts.token) {
-    const expected = opts.token;
-
-    app.addHook("onRequest", async (request, reply) => {
-      if (!request.url.startsWith("/api/")) {
-        return;
-      }
-
-      const provided =
-        request.headers[TOKEN_HEADER] ??
-        (request.query as { token?: string } | undefined)?.token;
-
-      if (provided !== expected) {
-        reply.code(401).send({ error: "Unauthorized" });
-      }
-    });
+    requireToken(app, opts.token);
   }
 
   const capabilities: Capabilities = {
@@ -119,14 +106,16 @@ export async function createServer(opts: StartServerOptions) {
 
   await app.register(screenshotsPlugin, { prefix: "/api/screenshots" });
 
+  await app.register(thumbnailsPlugin);
+
   if (fs.existsSync(opts.outputDir)) {
     app.register(fastifyStatic, {
       root: path.resolve(opts.outputDir),
       prefix: ASSET_PREFIX,
-      // security: disable dotfiles and traversal
       decorateReply: false,
-      serveDotFiles: false,
-      maxAge: 0,
+      // Cappa's own bookkeeping, not images: the manifest, the agent's report.
+      dotfiles: "ignore",
+      setHeaders: (reply, _path, stat) => setCacheHeaders(reply, stat),
     });
   }
 

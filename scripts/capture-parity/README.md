@@ -31,7 +31,7 @@ next to the baseline as `<scenario>.txt.actual` for diffing.
 | `filter` | baseline, then `--filter <match>` | the filter box, task selection |
 | `changed` | a baseline overwritten with a same-size sibling | retries, the failure report, `describeChanges` |
 | `deleted-baseline` | an extra `expected/` file with no task | deleted-baseline reporting |
-| `filter-no-match` | `--filter <no match>` | 0/N selection, exit 0 |
+| `filter-no-match` | `--filter <no match>` | 0/N selection, exit 1 |
 
 Each scenario re-seeds its own starting state, so they are independent and can
 be run individually.

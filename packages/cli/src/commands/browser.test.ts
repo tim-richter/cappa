@@ -22,8 +22,8 @@ const { getConfigMock, removeMock, removeImagesMock, buildMock, versionMock } =
   }));
 
 vi.mock("@cappa/config", () => ({ getConfig: getConfigMock }));
-vi.mock("@cappa/core", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@cappa/core")>()),
+vi.mock("@cappa/core/internal", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@cappa/core/internal")>()),
   removePlaywrightContainers: removeMock,
   removePlaywrightImages: removeImagesMock,
   buildPlaywrightImage: buildMock,
@@ -174,5 +174,24 @@ describe("browserBuild", () => {
 
     await expect(browserBuild()).rejects.toThrow(/Could not build/);
     expect(removeMock).not.toHaveBeenCalled();
+  });
+
+  it("also builds the image of a browser with its own provider", async () => {
+    getConfigMock.mockResolvedValue({
+      browser: {
+        ...withContainer(true).browser,
+        instances: [
+          { browser: "chromium" },
+          {
+            browser: "firefox",
+            provider: withContainer({ build: dockerfile }).browser.provider,
+          },
+        ],
+      },
+    });
+
+    await browserBuild();
+
+    expect(buildMock).toHaveBeenCalledTimes(1);
   });
 });

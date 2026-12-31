@@ -1,7 +1,7 @@
 import type http from "node:http";
 import path from "node:path";
 import { configToEngineOptions, type ResolvedUserConfig } from "@cappa/config";
-import { LocalEngine } from "@cappa/core";
+import { LocalEngine } from "@cappa/core/internal";
 import { getLogger } from "@cappa/logger";
 import { createServer } from "@cappa/server";
 import {

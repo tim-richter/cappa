@@ -2,8 +2,20 @@
   "$schema": "https://unpkg.com/@changesets/config@3.1.1/schema.json",
   "changelog": "@changesets/cli/changelog",
   "commit": false,
-  "fixed": [],
-  "linked": [["@cappa/server", "web", "@cappa/protocol", "@cappa/client"]],
+  "fixed": [
+    [
+      "@cappa/core",
+      "@cappa/cli",
+      "@cappa/config",
+      "@cappa/protocol",
+      "@cappa/client",
+      "@cappa/server",
+      "@cappa/logger",
+      "@cappa/plugin-storybook",
+      "@cappa/plugin-pages"
+    ]
+  ],
+  "linked": [],
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",

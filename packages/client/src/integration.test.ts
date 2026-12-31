@@ -13,11 +13,11 @@ import type {
   Target,
   WatchEvent,
   WatchStatus,
-} from "@cappa/core";
+} from "@cappa/core/internal";
 import {
   RunInProgressError as EngineRunInProgressError,
   WatchInProgressError as EngineWatchInProgressError,
-} from "@cappa/core";
+} from "@cappa/core/internal";
 import { createServer } from "@cappa/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { createClient, type RemoteEngine } from "./client";

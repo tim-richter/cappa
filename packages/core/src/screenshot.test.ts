@@ -13,11 +13,13 @@ import {
   it,
   vi,
 } from "vitest";
+import * as gmsdCompare from "./compare/gmsd";
 import * as pixelCompare from "./compare/pixel";
 import { ensurePlaywrightContainer } from "./container";
 import { readEnvironment, withEnvironment } from "./features/png/environment";
 import { playwright, RENDER_HARDENING_ARGS } from "./playwright";
 import ScreenshotTool, { describeConnectError } from "./screenshot";
+import type { DiffOptions } from "./types";
 
 vi.mock("./compare/pixel", () => ({
   compareImages: vi.fn(),
@@ -189,9 +191,9 @@ describe("ScreenshotTool getIncBackoffDelay", () => {
     expect(tool.getIncBackoffDelay(2, 100)).toBe(1100);
   });
 
-  it("does not add the configured delay to the initial attempt", () => {
+  it("waits the configured delay before the initial attempt too", () => {
     const tool = new ScreenshotTool({ outputDir: "/tmp" });
-    expect(tool.getIncBackoffDelay(0, 300)).toBe(0);
+    expect(tool.getIncBackoffDelay(0, 300)).toBe(300);
   });
 });
 
@@ -309,8 +311,71 @@ describe("ScreenshotTool retryScreenshot", () => {
     vi.mocked(pixelCompare.compareImages).mockReset();
   });
 
+  describe("a screenshot's own diff settings", () => {
+    const compareWith = async (global: DiffOptions, own: DiffOptions) => {
+      const tool = new ScreenshotTool({ outputDir: "/tmp", diff: global });
+      tool.browser = {} as any;
+      vi.spyOn(tool, "takeScreenshotBuffer").mockResolvedValue(
+        Buffer.from("screenshot"),
+      );
+      const pixel = vi
+        .mocked(pixelCompare.compareImages)
+        .mockReset()
+        .mockResolvedValue(passResult);
+      const gmsd = vi
+        .spyOn(gmsdCompare, "compareImagesGMSD")
+        .mockReset()
+        .mockResolvedValue({ gmsd: 0, passed: true });
+
+      await tool.retryScreenshot(
+        createPage() as any,
+        Buffer.from("reference"),
+        { viewport: { width: 1024, height: 768 } },
+        own,
+      );
+      return {
+        pixel: pixel.mock.calls[0]?.[3],
+        gmsd: gmsd.mock.calls[0]?.[3],
+      };
+    };
+
+    it("switch it to pixel, from the defaults of that", async () => {
+      const used = await compareWith(
+        { type: "gmsd", maxScore: 0.2 },
+        { type: "pixel", maxDiffPixels: 10 },
+      );
+      expect(used.gmsd).toBeUndefined();
+      expect(used.pixel).toMatchObject({ threshold: 0.1, maxDiffPixels: 10 });
+      expect(used.pixel).not.toHaveProperty("maxScore");
+    });
+
+    it("switch it to gmsd, whatever the threshold for pixels", async () => {
+      const used = await compareWith({ threshold: 0.5 }, { type: "gmsd" });
+      expect(used.pixel).toBeUndefined();
+      expect(used.gmsd).toMatchObject({ maxScore: 0.05, downsample: 0 });
+      expect(used.gmsd).not.toHaveProperty("threshold");
+    });
+
+    it("extend the config's when the type is the same or left out", async () => {
+      const global = { type: "gmsd", maxScore: 0.2, downsample: 1 } as const;
+      expect((await compareWith(global, { type: "gmsd", c: 1 })).gmsd).toEqual({
+        ...global,
+        c: 1,
+      });
+      expect(
+        (await compareWith({ threshold: 0.5 }, { maxDiffPixels: 1 })).pixel,
+      ).toMatchObject({ threshold: 0.5, maxDiffPixels: 1 });
+    });
+
+    it("say so when they set the old threshold of gmsd", async () => {
+      await expect(
+        compareWith({}, { type: "gmsd", threshold: 0.2 } as never),
+      ).rejects.toThrow("now called maxScore");
+    });
+  });
+
   it("returns success immediately when the first attempt passes", async () => {
-    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 3 });
+    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 2 });
     const page = createPage();
     tool.browser = {} as any;
 
@@ -332,7 +397,7 @@ describe("ScreenshotTool retryScreenshot", () => {
   it("compares with the reference as the baseline and the capture second", async () => {
     // blazediff's interpret is directional: content only in the second image
     // is an "addition". Swapping these flips additions and deletions.
-    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 1 });
+    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 0 });
     const page = createPage();
     tool.browser = {} as any;
 
@@ -353,8 +418,8 @@ describe("ScreenshotTool retryScreenshot", () => {
     );
   });
 
-  it("makes exactly `retries` total attempts when all comparisons fail", async () => {
-    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 3 });
+  it("makes one attempt plus `retries` more when all comparisons fail", async () => {
+    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 2 });
     const page = createPage();
     tool.browser = {} as any;
 
@@ -374,7 +439,7 @@ describe("ScreenshotTool retryScreenshot", () => {
   });
 
   it("passes an increasing delay to takeScreenshotBuffer on each retry", async () => {
-    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 3 });
+    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 2 });
     const page = createPage();
     tool.browser = {} as any;
 
@@ -405,7 +470,7 @@ describe("ScreenshotTool retryScreenshot", () => {
   });
 
   it("logs a warning with the next retry delay on each non-final failure", async () => {
-    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 3 });
+    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 2 });
     const page = createPage();
     tool.browser = {} as any;
 
@@ -419,7 +484,7 @@ describe("ScreenshotTool retryScreenshot", () => {
       viewport: { width: 1024, height: 768 },
     });
 
-    // retries=3 → attempts i=0,1,2; non-final failures are i=0 and i=1
+    // retries=2 → attempts i=0,1,2; non-final failures are i=0 and i=1
     expect(warnSpy).toHaveBeenCalledTimes(2);
     expect(warnSpy).toHaveBeenNthCalledWith(
       1,
@@ -432,7 +497,7 @@ describe("ScreenshotTool retryScreenshot", () => {
   });
 
   it("does not log a warning on the final retry failure", async () => {
-    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 1 });
+    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 0 });
     const page = createPage();
     tool.browser = {} as any;
 
@@ -448,11 +513,13 @@ describe("ScreenshotTool retryScreenshot", () => {
     });
 
     expect(warnSpy).not.toHaveBeenCalled();
-    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("1 retries"));
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining("after 1 attempt(s)"),
+    );
   });
 
   it("continues retrying even when images have different sizes", async () => {
-    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 3 });
+    const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 2 });
     const page = createPage();
     tool.browser = {} as any;
 
@@ -1340,7 +1407,7 @@ describe("ScreenshotTool environment", () => {
         passed: false,
         differentSizes: false,
       });
-      const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 1 });
+      const tool = new ScreenshotTool({ outputDir: "/tmp", retries: 0 });
       tool.browser = {} as never;
       tool.environment = "linux chromium/159.0.0.0";
       const warn = vi.spyOn(tool.logger, "warn").mockClear();

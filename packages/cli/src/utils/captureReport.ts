@@ -1,4 +1,4 @@
-import type { RunDetail, TaskFailure } from "@cappa/core";
+import type { RunDetail, TaskFailure } from "@cappa/core/internal";
 import type { ReportableScreenshot } from "./describeChanges";
 
 /**

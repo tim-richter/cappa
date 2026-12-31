@@ -200,6 +200,20 @@ describe("CaptureRunner selection", () => {
     });
   });
 
+  it("takes an exact id in one plugin to mean that task alone", async () => {
+    const pages = createPlugin({ name: "pages", tasks: [task("button")] });
+    const storybook = createPlugin({
+      name: "storybook",
+      tasks: [task("button--primary")],
+    });
+    const { runner } = createRunner([pages, storybook]);
+
+    await runner.run({ filter: ["button"] });
+
+    expect(pages.execute).toHaveBeenCalledOnce();
+    expect(storybook.execute).not.toHaveBeenCalled();
+  });
+
   it("captures an explicit task id selection", async () => {
     const plugin = createPlugin({
       tasks: [task("a"), task("b"), task("c")],

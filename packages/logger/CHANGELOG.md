@@ -1,5 +1,11 @@
 # @cappa/logger
 
+## 1.0.0-rc.0
+
+### Minor Changes
+
+- 179c75b: Declare the Node.js version Cappa needs: 22.12 or newer. Older versions already crashed on startup; the CLI now says why.
+
 ## 0.0.12
 
 ### Patch Changes

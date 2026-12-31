@@ -1,4 +1,4 @@
-import { RunInProgressError, UnknownTargetsError } from "@cappa/core";
+import { RunInProgressError, UnknownTargetsError } from "@cappa/core/internal";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createServer } from "../src/server";
 import { createFakeEngine, detail, type FakeEngine } from "./fakeEngine";

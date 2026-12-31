@@ -1,9 +1,12 @@
 {
   "name": "@cappa/protocol",
-  "version": "0.11.0",
+  "version": "1.0.0-rc.0",
   "description": "Wire contract shared by the Cappa server, clients and review UI",
   "type": "module",
   "license": "MIT",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "author": "Tim Richter",
   "repository": {
     "type": "git",

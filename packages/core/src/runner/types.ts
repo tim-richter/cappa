@@ -1,3 +1,4 @@
+import type { Filter } from "../filter";
 import type { PluginTask, PluginWatch } from "../plugin";
 
 /**
@@ -59,8 +60,8 @@ export type RunTrigger = {
 export type StartRunRequest = {
   /** Restrict the run to these plugin names. Omit to run every plugin. */
   plugins?: string[];
-  /** Glob matched against task ids (`path.matchesGlob` semantics). */
-  filter?: string;
+  /** Patterns matched against task ids — see `matchFilter`. */
+  filter?: Filter;
   /** Explicit task ids to capture. Ids not discovered are ignored. */
   taskIds?: string[];
   /**
@@ -107,7 +108,19 @@ export type PluginCaptureResult = {
   filepath?: string;
   storyId?: string;
   storyName?: string;
+  /**
+   * The task's screenshots, variants included, that do not match a baseline.
+   * Set by the runner, which also derives `success` and `isNew` from it.
+   */
+  failedScreenshots?: FailedCapture[];
   [key: string]: unknown;
+};
+
+/** A screenshot a task took that differs from its baseline or has none. */
+export type FailedCapture = {
+  /** Relative path without `.png`, as in `Screenshot.name`. */
+  name: string;
+  status: "changed" | "new";
 };
 
 /** A task that did not produce a passing screenshot. */
@@ -139,7 +152,10 @@ export type RunSummary = {
   totalTasks: number;
   completedTasks: number;
   failedTasks: number;
-  /** Baselines in `expected/` with no matching `actual/` after the run. */
+  /**
+   * Baselines in `expected/` whose screenshot the run established is gone. One
+   * whose task errored or was filtered out is not among them.
+   */
   deletedScreenshots: string[];
   /** `false` when discovery produced nothing (or everything was filtered out). */
   anyTasksRan: boolean;
@@ -190,7 +206,7 @@ export type RunEvent =
     })
   | (RunEventBase & {
       type: "filter:applied";
-      filter?: string;
+      filter?: Filter;
       taskIds?: string[];
       plugins: { plugin: string; before: number; after: number }[];
     })
@@ -255,14 +271,14 @@ export type RunEventListener = (event: RunEvent) => void;
 export type RunnablePlugin = {
   name: string;
   description?: string;
-  discover: (screenshotTool: any) => Promise<PluginTask[]>;
+  discover: (screenshotTool: any) => Promise<PluginTask<any>[]>;
   execute: (
-    task: PluginTask,
+    task: PluginTask<any>,
     page: any,
     screenshotTool: any,
     context: any,
   ) => Promise<unknown>;
   initPage?: (page: any, screenshotTool: any) => Promise<unknown>;
   /** How this plugin maps a changed file onto tasks. Absent means "cannot". */
-  watch?: PluginWatch;
+  watch?: PluginWatch<any>;
 };

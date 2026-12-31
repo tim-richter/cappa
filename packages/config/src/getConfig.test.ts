@@ -404,7 +404,7 @@ test("supports gmsd diff config values", async () => {
     plugins: [],
     diff: {
       type: "gmsd",
-      threshold: 0.2,
+      maxScore: 0.2,
       downsample: 1,
       c: 200,
     },
@@ -417,7 +417,7 @@ test("supports gmsd diff config values", async () => {
 
   expect(cappaUserConfig.diff).toEqual({
     type: "gmsd",
-    threshold: 0.2,
+    maxScore: 0.2,
     downsample: 1,
     c: 200,
   });
@@ -504,15 +504,37 @@ test("does not include CDP credentials in debug configuration output", async () 
   expect(JSON.stringify(logged)).not.toContain(endpointURL);
 });
 
-test("rejects more than one browser instance", async () => {
-  await expect(
-    getConfig({
-      config: defineConfig({
-        browser: {
-          instances: [{ browser: "chromium" }, { browser: "firefox" }] as never,
-        },
-      }),
-      filepath: "./cappa.config.ts",
+test("keeps the credentials of a browser's own provider out of the log", async () => {
+  const endpointURL = "wss://browser.example/devtools?token=secret";
+
+  const config = await getConfig({
+    config: defineConfig({
+      browser: {
+        instances: [
+          {
+            browser: "chromium",
+            provider: {
+              name: "playwright",
+              options: { cdpOptions: { endpointURL } },
+            },
+          },
+          { browser: "firefox" },
+        ],
+      },
     }),
-  ).rejects.toThrow(/exactly one entry/);
+    filepath: "./cappa.config.ts",
+  });
+
+  expect(config.browser.instances).toHaveLength(2);
+  expect(debugMock.mock.lastCall?.[1]).toContain("firefox");
+  expect(debugMock.mock.lastCall?.[1]).not.toContain("secret");
+});
+
+test("gives gmsd a default limit", async () => {
+  const { diff } = await getConfig({
+    config: defineConfig({ diff: { type: "gmsd" } }),
+    filepath: "./cappa.config.ts",
+  });
+
+  expect(diff).toMatchObject({ type: "gmsd", maxScore: 0.05 });
 });

@@ -1,4 +1,4 @@
-import { isWatchInProgressError } from "@cappa/core";
+import { isWatchInProgressError } from "@cappa/core/internal";
 import { ERROR_CODES, startWatchRequestSchema } from "@cappa/protocol";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";

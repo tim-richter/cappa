@@ -9,6 +9,7 @@ i Found 4 tasks for FixturePlugin
  ╰────────────────────────────────────────────────────╯
 
 i FixturePlugin: 0/4 tasks match filter
-√ All plugins completed successfully in <duration>
 
---- exit code: 0
+ ERROR  No task matches --filter fixture-nothing-*
+
+--- exit code: 1

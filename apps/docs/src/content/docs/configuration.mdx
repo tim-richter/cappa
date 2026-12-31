@@ -19,6 +19,13 @@ export default defineConfig(({ env }) => ({
 }));
 ```
 
+An option Cappa does not know is an error, so a typo cannot leave a default in place unnoticed:
+
+```
+Invalid cappa.config.ts:
+  - unknown option "diff.treshold", did you mean "threshold"?
+```
+
 ## outputDir
 
 - **type**: `string`
@@ -32,9 +39,10 @@ You most probably want to exclude the actual and diff directories from your vers
 ## retries
 
 - **type**: `number`
-- **default**: `2`
+- **default**: `1`
 
-The number of times to retry a screenshot if it fails. See the [Screenshot retries](/cappa/screenshot-retries) guide for more information.
+How often to capture a screenshot again when it does not match its baseline, after the first attempt.
+`0` compares once. See the [Screenshot retries](/cappa/screenshot-retries) guide for more information.
 
 ## concurrency
 
@@ -229,8 +237,13 @@ Measures gradient similarity, not just pixel differences. Closer to human percep
 - **type**: `"pixel" | "gmsd"`
 - **default**: `"pixel"`
 
-Selects which algorithm is used when comparing screenshots.
+Selects which algorithm is used when comparing screenshots. `"pixel"` counts the pixels that differ.
+`"gmsd"` scores how much the structure of the whole image differs, which forgives small shifts in
+rendering but can miss a small change on a large screenshot.
 
+### Pixel-only options
+
+The following options apply when `diff.type` is `"pixel"`.
 
 ### diff.threshold
 
@@ -239,10 +252,6 @@ Selects which algorithm is used when comparing screenshots.
 - **range**: `0-1`
 
 This affects how similar a pixel needs to be to the reference image to be considered the same.
-
-### Pixel-only options
-
-The following options apply when `diff.type` is `"pixel"`.
 
 ### diff.includeAA
 
@@ -282,6 +291,40 @@ so it is affected by the size of the images. A 100px image with a 10% difference
 but a 1000px image with a 10% difference is 100 pixels different. On very large full page screenshots
 this can mean that small changes still slip through. Cropping to content with
 [`screenshot.crop`](#screenshotcrop) keeps the percentage about the content rather than the canvas.
+
+### GMSD-only options
+
+The following options apply when `diff.type` is `"gmsd"`.
+
+### diff.maxScore
+
+- **type**: `number`
+- **default**: `0.05`
+
+The highest score that still passes. `0` means no difference, and the score goes up the more the image as
+a whole differs, rarely above `0.35`. Lower is stricter.
+
+Two kinds of change score close to `0`, whatever limit you set:
+
+- **Colour.** The score compares edges, so a blue button that turns red with the same brightness passes.
+- **Small changes in a large image.** One different letter on an otherwise empty 1920×1080 page passes.
+  [`screenshot.crop`](#screenshotcrop) helps, as the change is then a larger part of the image.
+
+Use `"pixel"` where those have to be caught.
+
+### diff.downsample
+
+- **type**: `0 | 1`
+- **default**: `0`
+
+`1` halves the images before scoring them, `0` compares them at full resolution.
+
+### diff.c
+
+- **type**: `number`
+- **default**: `170`
+
+The stability constant of the algorithm. The default suits screenshots; there is rarely a reason to change it.
 
 #### Screenshots that changed size
 
@@ -422,7 +465,7 @@ export default defineConfig({
 - **default**: `300000` (5 minutes)
 
 How long the browser stays alive between captures started from the
-[interactive UI](/interactive-ui), in milliseconds.
+[interactive UI](/cappa/interactive-ui), in milliseconds.
 
 Keeping it warm makes an interactive capture feel immediate instead of paying browser startup
 on every click; evicting it once idle stops a forgotten review session holding a browser
@@ -460,7 +503,7 @@ export default defineConfig({
     command: 'pnpm storybook --ci',
     url: 'http://localhost:6006',
   },
-  plugins: [cappaPluginStorybook({ storybookUrl: 'http://localhost:6006' })],
+  plugins: [cappaPluginStorybook({ url: 'http://localhost:6006' })],
 });
 ```
 
@@ -512,7 +555,7 @@ export default defineConfig({
 ```
 
 Reusing a server skips the whole command, build included. Locally that means an already running
-Storybook is captured as it is. Use [a function config](/configuration) to pick a dev server
+Storybook is captured as it is. Use [a function config](/cappa/configuration) to pick a dev server
 locally and a static build in CI:
 
 ```ts
@@ -649,12 +692,50 @@ Whether to run the browser in headless mode. Also forwarded to a remote browser 
 
 ### browser.instances
 
-- **type**: `[{ browser: 'chromium' | 'firefox' | 'webkit' }]`
+- **type**: `{ browser: 'chromium' | 'firefox' | 'webkit', provider?: BrowserProvider }[]`
 - **default**: `[{ browser: 'chromium' }]`
 
-Which browser to capture with. Exactly one entry for now — more than one is a config error.
-Capturing with several browsers needs separate `actual/`, `expected/` and `diff/` folders per
-browser; the array shape is there so that can arrive without a breaking config change.
+The browsers to capture with. List several, each once, to take every screenshot in all of them:
+
+```ts
+browser: {
+  instances: [{ browser: 'chromium' }, { browser: 'firefox' }, { browser: 'webkit' }],
+},
+```
+
+The first browser names its screenshots as if it were the only one. The others add their own name:
+
+| Browser | Screenshot | Variant |
+| --- | --- | --- |
+| `chromium` (first) | `button/primary.png` | `button/primary--dark.png` |
+| `firefox` | `button/primary@firefox.png` | `button/primary--dark@firefox.png` |
+| `webkit` | `button/primary@webkit.png` | `button/primary--dark@webkit.png` |
+
+So you can add a browser without touching the baselines you have, as long as you add it **after** the
+first one. Put another browser first and it is compared with the baselines of the old one. When you
+remove a browser, its baselines are reported as deleted.
+
+A task passes when its screenshots match in every browser. The browsers take turns on a task, so a run
+takes about as much longer as there are browsers, and each opens
+[`concurrency`](#concurrency) pages. `cappa approve --filter "*@firefox"` approves the screenshots of
+one browser. `cappa capture --filter` selects tasks, and always captures them in every browser.
+
+`launchOptions.args` go to every browser, and some do not start with arguments meant for another. Give
+a browser its own `provider` for that. It replaces `browser.provider` for this browser, and nothing is
+merged:
+
+```ts
+browser: {
+  provider: playwright({ launchOptions: { args: ['--lang=en-US'] } }),
+  instances: [
+    { browser: 'chromium' },
+    { browser: 'firefox', provider: playwright() },
+  ],
+},
+```
+
+`cdpOptions` only works with Chromium. With several browsers, set it in the `provider`
+of the Chromium entry.
 
 ### browser.provider
 
@@ -791,7 +872,7 @@ The exception is a [container cappa starts itself](#running-the-browser-in-a-con
 With `connectOptions.wsEndpoint`, cappa only connects — starting, pulling and stopping the
 container is up to you; [`container`](#running-the-browser-in-a-container) does that for you. If the server
 restarts while `cappa review` or watch mode keeps the browser warm, the next run reconnects
-instead of failing. Under [`cappa serve`](/remote-capture), the host's config owns the
+instead of failing. Under [`cappa serve`](/cappa/remote-capture), the host's config owns the
 browser, the same way it owns plugins.
 
 ### Attach to a running Chromium over CDP
@@ -856,7 +937,7 @@ cappa capture   # first run pulls the image (~1.5 GB); later runs reuse the runn
 - **Lifecycle.** The container keeps running after cappa exits (`keepAlive: true`), named
   `cappa-playwright-v<version>-<hash>`; changing the version, image (or built image) or `runArgs`
   starts a new one.
-  Remove them with [`cappa browser down`](/cli#cappa-browser-down), or set `keepAlive: false` to
+  Remove them with [`cappa browser down`](/cappa/cli#cappa-browser-down), or set `keepAlive: false` to
   remove the container when cappa closes the browser.
 - **Remote container hosts.** Mounting `playwright-core` needs the container host to see your
   project directory — true for Docker Desktop, OrbStack, Colima, Podman machine and local
@@ -933,7 +1014,7 @@ the server version always matches the client. The image provides the rest:
 | Browsers for exactly `PLAYWRIGHT_VERSION` | Each `playwright-core` release expects one browser build. Installing with `playwright-core@${PLAYWRIGHT_VERSION} install` gets the right one. |
 | Browsers readable by `pwuser` | Installed as root they land in `/root/.cache/ms-playwright`, which `pwuser` can't see. Set `ENV PLAYWRIGHT_BROWSERS_PATH` to a shared directory and make it readable. |
 | System libraries and fonts | `--with-deps` installs what the browser needs to start. Anything extra (brand fonts, CJK, emoji) goes in your own layers. |
-| The browser you configured | `install chromium` covers `instances: [{ browser: 'chromium' }]`. For `firefox` or `webkit`, install that one instead. |
+| The browser you configured | `install chromium` covers `instances: [{ browser: 'chromium' }]`. For `firefox` or `webkit`, install that one instead, and with several browsers all of them. |
 
 Common mistakes:
 
@@ -958,10 +1039,10 @@ log. That is usually enough to tell a missing browser from a broken entrypoint.
   otherwise the existing one is reused with no build step.
 - **What does not.** Cappa does not hash the build context, so a change to a file the Dockerfile
   `COPY`s, or a newer package in the apt mirror, goes unnoticed. Run
-  [`cappa browser build`](/cli#cappa-browser-build) to rebuild (the layer cache still applies);
+  [`cappa browser build`](/cappa/cli#cappa-browser-build) to rebuild (the layer cache still applies);
   it also replaces containers still running the old build.
 - **Cleanup.** Every bump or edit leaves the previous image (~1 GB) behind.
-  [`cappa browser down --images`](/cli#cappa-browser-down) removes the containers and every image
+  [`cappa browser down --images`](/cappa/cli#cappa-browser-down) removes the containers and every image
   cappa built.
 - **Under `cappa serve`.** The engine runs on the server host, so the image is built there, with
   the Dockerfile path resolved against the server's working directory.

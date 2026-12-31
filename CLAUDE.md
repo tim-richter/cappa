@@ -42,7 +42,9 @@ cappa/
 ## Key Packages
 
 ### `@cappa/core`
-The foundational library. Core exports:
+The foundational library. The root export is the public API: what a config or a custom plugin needs (`src/index.ts`: `defineConfig`, `playwright`, `attachConsoleLogging` and types). Everything else below is exported from `@cappa/core/internal` (`src/internal.ts`), which cappa's own packages use and which semver does not cover. Shipped plugins only use the root, as `@cappa/core` is their peer dependency.
+
+Main parts:
 - `ScreenshotTool` — initialises Playwright browser, manages page pool, captures screenshots, compares them against baselines
 - `ScreenshotFileSystem` — manages `actual/`, `expected/`, and `diff/` directories inside `outputDir`
 - `defineConfig` — type helper for `cappa.config.ts`
@@ -55,10 +57,12 @@ The foundational library. Core exports:
 - `resolveDeterministic` — `deterministic` config (`src/deterministic.ts`): fixed `Date`, seeded `Math.random`/`crypto.randomUUID`, UTC. Uses `clock.setFixedTime`, not `clock.install`: the plugins' settle waits need `performance.now()` to run
 - `RENDER_HARDENING_ARGS` / `resolveLaunchOptions` — Chromium switches added to every launch unless `playwright({ hardenRendering: false })`
 - `playwright` / `resolveBrowserConfig` — the `browser.provider` factory and its defaults/validation (`src/playwright.ts`, also the `@cappa/core/playwright` subpath)
+- `toBrowserRuns` / `BrowserSet` — several `browser.instances`: one `ScreenshotTool` per browser, started and stopped as one (`engine/BrowserSet.ts`). `CaptureRunner` runs a task in each in turn and merges the outcomes (`mergeBrowserOutcomes`), so a task keeps one record. `ScreenshotTool` adds the `@<browser>` suffix itself where it writes files; plugins never see it
 - `ensurePlaywrightContainer` / `removePlaywrightContainers` — `playwright({ container })` (`src/container.ts`): starts or reuses the official Playwright image through a configurable container CLI (docker/podman/nerdctl), mounting the host's `playwright-core` as the server so versions always match. `container.build` builds the image from a Dockerfile first (`buildPlaywrightImage`, rebuilt only when its tag's hash changes); `readyTimeout` starts once the image exists. The server runs with `--unsafe` on Playwright ≥ 1.60, which otherwise drops launch args; the random `--path` that goes with it is a security measure, as `run-server` checks no `Origin`
+- `matchFilter` — the one matcher behind every `--filter` (`src/filter.ts`): exact key, else glob, else substring, ignoring case. `capture` matches task ids, `approve` screenshot names and task ids
 - All public types (`UserConfig`, `Plugin`, `PluginDef`, `Screenshot`, etc.)
 
-Build output: `dist/index.mjs` (ESM) and `dist/index.cjs` (CJS). Peer dep: `playwright-core ^1.55`.
+Build output: ESM (`.mjs`) and CJS (`.cjs`) of `index`, `internal` and `playwright` in `dist/`. Peer dep: `playwright-core ^1.55`.
 
 ### `@cappa/cli`
 The published CLI binary (`cappa`). Commands:
@@ -66,7 +70,7 @@ The published CLI binary (`cappa`). Commands:
 - `capture --ci` — CI mode; also fires `onFail` callback after capture
 - `capture --json` — one JSON summary on stdout (`errors` = broken tasks, `results` = screenshots that differ); logs muted, warnings/errors on stderr
 - `review` — opens the review UI (starts `@cappa/server`)
-- `approve [--filter <name>]` — promotes `actual/` screenshots to `expected/`
+- `approve [--filter <pattern...>]` — promotes `actual/` screenshots to `expected/`; `capture` takes the same filter, and both exit 1 when nothing matches
 - `status` — shows diff summary
 - `agent check|judge|approve|init` — visual review for coding agents: judgment requests with region crops for every change, exact-name approval, skill install for Claude Code / Agent Skills / OpenCode (sources in `packages/cli/integrations/`; `{{cappa}}` is replaced with the project's runner at install)
 - `browser build [--cli <cli>]` — force-rebuilds the `container.build` image, then removes containers running it
@@ -79,11 +83,17 @@ Config is loaded from `cappa.config.ts` in CWD via **jiti** (supports TypeScript
 Fastify server that:
 - Serves the pre-built `web` UI as static files embedded in the package
 - Exposes REST endpoints consumed by the web UI (screenshot listing, approval, etc.)
+- Serves the images of `outputDir` (no dotfiles) and WebP thumbnails of them for the grid (`src/images.ts`). A capture or approval rewrites an image in place, so the API returns every image URL with the file's version (`?v=`); only a request for the current version may be cached
+- With a token, requires it on every route but the UI's own static files (`src/auth.ts`). Decided by the matched route, never by the raw URL, which the router decodes. Images are opened by a cookie, as an `<img>` cannot send the header
 
 ### `@cappa/plugin-storybook`
 Two-phase Storybook plugin:
 1. **discover** — queries the Storybook API to list all stories
 2. **execute** — navigates to each story URL and calls `ScreenshotTool.captureWithVariants`
+
+A story is always loaded at the viewport it is captured at (its own `viewport` costs a reload), never
+at what the pooled page had before. `discover` names every story (`filenames.ts`): title and name, or
+the story id where that would clash or be empty.
 
 Every navigation, variants included, goes through the same `settle` (network idle / selector from `wait`, visual idle, play function). Elements with `data-cappa-mask` are masked by core for every plugin.
 
@@ -100,13 +110,13 @@ Thin wrapper around `consola`. Call `initLogger(level)` once (CLI does this in t
 A plugin is a factory function matching:
 
 ```ts
-type Plugin<Config = any> = (config?: Config) => PluginDef;
+type Plugin<Config, TData, TContext> = (config?: Config) => PluginDef<TData, TContext>;
 
-type PluginDef<TResult, TContext, TData> = {
+type PluginDef<TData, TContext> = { // both `unknown` when left out
   name: string;
   description: string;
   discover: (screenshotTool: ScreenshotTool) => Promise<PluginTask<TData>[]>;
-  execute: (task, page, screenshotTool, context) => Promise<TResult>;
+  execute: (task, page, screenshotTool, context) => Promise<PluginCaptureResult | void>;
   initPage?: (page, screenshotTool) => Promise<TContext>; // called once per page before tasks
 };
 ```
@@ -125,7 +135,7 @@ import { cappaPluginStorybook } from '@cappa/plugin-storybook';
 
 export default defineConfig({
   outputDir: './screenshots',    // default: './screenshots'
-  retries: 2,                    // default: 2
+  retries: 1,                    // default: 1 (attempts after the first; 0 compares once)
   concurrency: 1,                // default: 1 (number of parallel browser contexts)
   logConsoleEvents: true,        // default: true; or 'error' | 'warn' | ...
   diff: {
@@ -151,7 +161,7 @@ export default defineConfig({
       contextOptions: {},        // merged over reducedMotion/deviceScaleFactor; viewport stays in screenshot
     }),
     headless: true,
-    instances: [{ browser: 'chromium' }], // exactly one entry for now
+    instances: [{ browser: 'chromium' }], // several: each task runs in all; the first keeps its names, the others add @<browser> (button@firefox.png); an entry can have its own provider
   },
   plugins: [cappaPluginStorybook({ url: 'http://localhost:6006' })],
   onFail: async (failingScreenshots) => { /* upload, notify, etc. */ },
@@ -160,11 +170,14 @@ export default defineConfig({
 
 `defineConfig` also accepts a function `(env: ConfigEnv) => UserConfig` for dynamic configuration.
 
+Unknown options are an error (`packages/config/src/validateConfig.ts`). A new option in `UserConfig` has to be listed there; it does not compile otherwise.
+
 ## Screenshot Storage Layout
 
 ```
 <outputDir>/
 ├── actual/                # freshly captured screenshots (cleared before each run)
+│   └── cappa-deleted.json # baselines the last run established are gone (only when there are any)
 ├── expected/              # approved baseline screenshots
 ├── diff/                  # diff images for changed screenshots (cleared before each run)
 ├── .cappa-manifest.json   # screenshot name → the capture task that produced it
@@ -172,6 +185,19 @@ export default defineConfig({
 ```
 
 Screenshot categories: `new`, `deleted`, `changed`, `passed`.
+
+`deleted` is never inferred from a missing capture, because approving it unlinks the baseline.
+`CaptureRunner.confirmDeleted` decides it and records it in `actual/cappa-deleted.json`
+(`screenshots/deletedBaselines.ts`); `collectScreenshots` drops every other baseline without a
+capture, and `listUncapturedBaselines` returns those (fresh checkout, filtered run, errored task).
+
+Whether a task passed is decided in core too: `ScreenshotTool` reports each capture's comparison to
+`CaptureRunner`, and `withCaptureOutcome` overrides the plugin's `success`/`isNew` with it, variants
+included (`result.failedScreenshots`).
+
+No screenshot may overwrite another. `CaptureRunner` fails a task that captured a file another task of
+the run already did, `ScreenshotTool` refuses variants that resolve to the same file, and
+`@cappa/plugin-pages` rejects such pages in `discover`. All compare names case-insensitively.
 
 The manifest exists because a screenshot's name is a filename a plugin chose and a task id
 is that plugin's own address for it — `@cappa/plugin-storybook` writes
@@ -230,6 +256,13 @@ pnpm dev
 pnpm release      # builds all + changeset publish
 ```
 
+Releases normally run in `release.yml`: merging the "Version Packages" PR it keeps open publishes to npm.
+
+While `.changeset/pre.json` has `"mode": "pre"`, that PR releases the next `-rc.N` under the npm tag `rc`,
+and `latest` stays where it is. To release the stable version, commit the result of
+`pnpm changeset pre exit`. The release PR then collects the changesets of all RCs from `.changeset/pre/`. Once it is published, drop `@rc` from the
+install commands in `apps/docs` (quickstart, storybook, pages, upgrading).
+
 ## Conventions
 
 ### Code Style (enforced by Biome)
@@ -251,10 +284,11 @@ pnpm release      # builds all + changeset publish
 - Every change to a published package needs a changeset file
 - Run `pnpm changeset` to create one interactively
 - Packages excluded from changesets (`.changeset/config.json` `ignore`): `web`, `@workspace/ui`, `@cappa/example-storybook`, `@cappa/example-storybook-10`, `@cappa/config-ts`, `@cappa/docs`
-- `@cappa/server` and `web` are version-linked (`linked`) in changeset config; `baseBranch` is `main`
+- All published packages share one version (`fixed` in changeset config): a new one has to be added there. `baseBranch` is `main`
 
 ### Documentation
 - Update `apps/docs` when making changes or adding features to any public package
+- Links between docs pages include the base: `/cappa/cli#cappa-approve`. The docs build fails on a dead one
 
 ### PR Conventions
 - Title must follow **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, etc.)
@@ -262,7 +296,7 @@ pnpm release      # builds all + changeset publish
 - Include a changeset file with appropriate changes documented
 
 ### Workspace Dependencies
-- Use `workspace:*` for internal package references
+- Use `workspace:*` for internal package references; `@cappa/core` in a plugin is a `workspace:^` peer dependency
 - Use the pnpm catalog for shared external dependency versions
 
 ## Package Publishing
@@ -270,5 +304,7 @@ pnpm release      # builds all + changeset publish
 Published packages: `@cappa/core`, `@cappa/cli`, `@cappa/logger`, `@cappa/server`, `@cappa/protocol`, `@cappa/client`, `@cappa/config`, `@cappa/plugin-storybook`, `@cappa/plugin-pages`
 
 All library packages use dual ESM/CJS output and are validated with `attw --profile node16`. `@cappa/server` is the exception: it ships ESM only, so it has no `attw` script.
+
+Every published package declares `engines.node` (`>=22.12.0`); `bin/cappa.cjs` enforces the CLI's, and CI runs the tests on it. Raise them all together, with the version in `ci.yml` and the quickstart.
 
 Build artifacts go to `dist/`. The `bin/cappa.cjs` file in `@cappa/cli` is the pre-built CLI entry point.

@@ -13,6 +13,7 @@ import type {
   StorybookRenderOptions,
   StoryWaitOptions,
 } from "../types";
+import { assignFilenames } from "./filenames";
 import { waitForStoryParameters } from "./story-parameters";
 import { buildStorybookIframeUrl } from "./storybook-url";
 import {
@@ -108,7 +109,8 @@ interface StorybookStoriesResponse {
 }
 
 export interface StorybookPluginOptions {
-  storybookUrl: string;
+  /** Where the running Storybook is, e.g. `http://localhost:6006`. */
+  url: string;
   /**
    * Optional predicate to include stories. If provided, only stories for which
    * it returns true are included. Example: (s) => s.id === 'button--primary'
@@ -131,10 +133,6 @@ export interface StorybookPluginOptions {
    * variant can override them with its own `wait` parameter.
    */
   wait?: StoryWaitOptions;
-  /** @deprecated Use `wait.waitForSelector`. */
-  waitForSelector?: string;
-  /** @deprecated Use `wait.waitForTimeout`. */
-  waitForTimeout?: number;
   storybook?: StorybookRenderOptions;
   /**
    * Crop every story's screenshot to the content it renders instead of the
@@ -156,15 +154,12 @@ export interface StorybookPluginOptions {
   watchPaths?: string[];
 }
 
-/** The plugin-level `wait`, over the flat options it replaces. */
-function pluginWait(options?: StorybookPluginOptions): StoryWaitOptions {
-  const { wait, waitForSelector, waitForTimeout } = options ?? {};
-  return {
-    ...(waitForSelector !== undefined ? { waitForSelector } : {}),
-    ...(waitForTimeout !== undefined ? { waitForTimeout } : {}),
-    ...wait,
-  };
-}
+/** Options that have moved, and what they are called now. */
+const RENAMED_OPTIONS = {
+  storybookUrl: "url",
+  waitForSelector: "wait.waitForSelector",
+  waitForTimeout: "wait.waitForTimeout",
+};
 
 /** Whether an options object was given and actually carries something. */
 function hasEntries(value?: Record<string, unknown>) {
@@ -184,14 +179,42 @@ function createLatch<T>() {
   return { p, resolve };
 }
 
+/** What `discover` hands to `execute` for each story. */
+type StoryTaskData = {
+  story: StorybookStory;
+  filename?: string;
+};
+
+/** What a page keeps between the stories captured on it. */
+type StoryPageContext = {
+  /** By story id: resolves with the parameters the story reports. */
+  latchMap: Map<string, ParametersLatch>;
+};
+
+type ParametersLatch = {
+  p: Promise<ScreenshotOptionsStorybook>;
+  resolve: (v: ScreenshotOptionsStorybook) => void;
+};
+
 /**
  * Storybook Plugin for Cappa
  * Fetches stories from a running Storybook server and takes screenshots of each story.
  * Supports includeStories and excludeStories predicate functions for filtering.
  */
-export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
-  options,
-) => {
+export const cappaPluginStorybook: Plugin<
+  StorybookPluginOptions,
+  StoryTaskData,
+  StoryPageContext
+> = (options) => {
+  // Thrown while the config loads, not once a capture has started.
+  for (const [before, now] of Object.entries(RENAMED_OPTIONS)) {
+    if (options && before in options) {
+      throw new Error(
+        `cappaPluginStorybook: the \`${before}\` option is now called \`${now}\`.`,
+      );
+    }
+  }
+
   // One warning per run: a missing addon affects every story the same way.
   let warnedMissingAddon = false;
 
@@ -204,14 +227,14 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
       if (!options) {
         throw new Error("Storybook plugin options are required");
       }
-      if (!options.storybookUrl) {
-        throw new Error("storybookUrl is required");
+      if (!options.url) {
+        throw new Error("url is required");
       }
 
       const logger = getLogger();
 
       const {
-        storybookUrl,
+        url: storybookUrl,
         includeStories,
         excludeStories,
         storybook: defaultStorybookOptions,
@@ -250,6 +273,11 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
       const data = (await response.json()) as StorybookStoriesResponse;
       const stories = Object.values(data.entries);
 
+      // Before filtering, so a story is named the same whatever is selected.
+      const filenames = assignFilenames(
+        stories.filter((story) => story.type === "story"),
+      );
+
       let filteredStories = stories;
 
       if (includeStories) {
@@ -285,6 +313,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
         }),
         data: {
           story,
+          filename: filenames.get(story.id),
         },
       }));
     },
@@ -304,13 +333,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
     initPage: async (page, screenshotTool) => {
       const logger = getLogger();
 
-      const latchMap = new Map<
-        string,
-        {
-          p: Promise<ScreenshotOptionsStorybook>;
-          resolve: (v: ScreenshotOptionsStorybook) => void;
-        }
-      >();
+      const latchMap = new Map<string, ParametersLatch>();
 
       await page.exposeFunction(
         "__cappa_parameters",
@@ -326,7 +349,8 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
 
     // Phase 2: Execute single story
     execute: async (task, page, screenshotTool, context) => {
-      const { url, data } = task;
+      const { url } = task;
+      const data = task.data as StoryTaskData;
       const { story } = data;
       const logger = getLogger();
       const { storybook: defaultStorybookOptions } = options || {};
@@ -336,8 +360,13 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
         const currentLatch = createLatch<ScreenshotOptionsStorybook>();
         context.latchMap.set(story.id, currentLatch);
 
-        // Navigate to story
+        // Navigate to story. The viewport is always set first: the pooled page
+        // may still have the previous story's, and a component that reads the
+        // width on mount would keep the layout for it.
         const captureStart = performance.now();
+        const initialViewport =
+          options?.defaultViewport ?? screenshotTool.viewport;
+        await page.setViewportSize(initialViewport);
         await page.goto(url, { timeout: screenshotTool.connectionTimeout });
 
         // Get story parameters. The decorator reports them; a story it never
@@ -386,12 +415,13 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
           logger.debug("Taking screenshot with options", storyParameters);
         }
 
-        const resolvedViewport =
-          storyParameters?.viewport ??
-          options?.defaultViewport ??
-          screenshotTool.viewport;
-
-        await page.setViewportSize(resolvedViewport);
+        const resolvedViewport = storyParameters?.viewport ?? initialViewport;
+        const viewportChanged =
+          resolvedViewport.width !== initialViewport.width ||
+          resolvedViewport.height !== initialViewport.height;
+        if (viewportChanged) {
+          await page.setViewportSize(resolvedViewport);
+        }
 
         // Story-level args and globals, layered over the plugin-level ones.
         // Variants layer their own overrides on top of these.
@@ -404,17 +434,17 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
           ...storyParameters?.globals,
         };
 
-        // The story's own screenshot is taken at the URL discovery built,
-        // before the story had told cappa anything, so args and globals it
-        // asked for only reach it by rebuilding that URL and loading it again.
-        // The reload is paid only by stories that actually set them, and it
+        // The story was loaded before it had told cappa anything, so args and
+        // globals it asked for only reach it by rebuilding that URL, and its
+        // own viewport is only there on mount, by loading it again. The reload
+        // is paid only by stories that actually set one of them, and it
         // happens before the freeze/idle/play sequence below so that those all
         // wait on the render that is about to be captured.
         const baseUrl =
           hasEntries(storyParameters?.args) ||
           hasEntries(storyParameters?.globals)
             ? buildStorybookIframeUrl({
-                baseUrl: options?.storybookUrl || "",
+                baseUrl: options?.url || "",
                 storyId: story.id,
                 viewMode: defaultStorybookOptions?.viewMode,
                 args: storyArgs,
@@ -425,7 +455,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
               })
             : url;
 
-        if (baseUrl !== url) {
+        if (baseUrl !== url || viewportChanged) {
           logger.debug(`Reloading story with story-level render options`);
           await page.goto(baseUrl, {
             timeout: screenshotTool.connectionTimeout,
@@ -433,7 +463,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
         }
 
         const storyWait: StoryWaitOptions = {
-          ...pluginWait(options),
+          ...options?.wait,
           ...storyParameters?.wait,
         };
         // Every navigation renders the story — and runs its play function —
@@ -456,7 +486,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
         const toLocatorMask = (mask?: string[]) =>
           mask?.map((selector) => page.locator(selector));
 
-        const filename = buildFilename(story);
+        const filename = data.filename ?? buildFilename(story);
 
         // Convert variants to the new format with URLs
         const variantsWithUrls: ScreenshotVariantWithUrl[] = [];
@@ -494,7 +524,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
             label: variant.label,
             filename: variantFilename,
             url: buildStorybookIframeUrl({
-              baseUrl: options?.storybookUrl || "",
+              baseUrl: options?.url || "",
               storyId: story.id,
               viewMode: defaultStorybookOptions?.viewMode,
               args: mergedArgs,

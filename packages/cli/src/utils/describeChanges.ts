@@ -2,7 +2,7 @@ import {
   describeEnvironmentMismatch,
   describePixelRatioMismatch,
   normalizeChangeType,
-} from "@cappa/core";
+} from "@cappa/core/internal";
 import chalk from "chalk";
 import { z } from "zod";
 

@@ -13,6 +13,7 @@ import {
 } from "playwright-core";
 import {
   compareImagesGMSD,
+  DEFAULT_GMSD_MAX_SCORE,
   type CompareResult as GMSDCompareResult,
 } from "./compare/gmsd";
 import {
@@ -57,6 +58,7 @@ import {
   resolveBrowserConfig,
   resolveContainerOptions,
   resolveLaunchOptions,
+  toBrowserRuns,
 } from "./playwright";
 import type { RunLogLevel } from "./runner/types";
 import type {
@@ -94,9 +96,13 @@ const defaultPixelDiffConfig: DiffOptionsPixel = {
   maxDiffPercentage: 0,
 };
 
+/** Ignoring it would compare against the default without saying so. */
+const GMSD_THRESHOLD_RENAMED =
+  'diff.threshold only applies to type "pixel". For "gmsd", the limit is now called maxScore.';
+
 const defaultGMSDDiffConfig: DiffOptionsGMSD = {
   type: "gmsd",
-  threshold: 0.1,
+  maxScore: DEFAULT_GMSD_MAX_SCORE,
   downsample: 0,
   c: 170,
 };
@@ -176,9 +182,14 @@ export type ScreenshotLogSink = (
  *
  * `page` identifies the caller: a run captures several tasks in parallel, one
  * per pooled page, so the page is the only thing that ties a filename back to
- * the task that asked for it.
+ * the task that asked for it. `details` carries the comparison, or none when
+ * there was no baseline to compare with.
  */
-export type ScreenshotCaptureSink = (page: Page, filename: string) => void;
+export type ScreenshotCaptureSink = (
+  page: Page,
+  filename: string,
+  details: ScreenshotCaptureDetails,
+) => void;
 
 const LOG_SINK_LEVELS = [
   "debug",
@@ -304,6 +315,8 @@ class ScreenshotTool {
    * `null` until `init()`, and when the browser does not say.
    */
   environment: string | null = null;
+  /** Goes at the end of every screenshot name — see `BrowserRun`. */
+  readonly filenameSuffix: string;
   private defaultUserAgent = "";
   /** The real logger, kept so `setLogSink(null)` restores the same instance. */
   private readonly baseLogger: ScreenshotLogger;
@@ -316,6 +329,8 @@ class ScreenshotTool {
      * `headless` are ignored — they are derived from it.
      */
     browser?: BrowserConfig;
+    /** See `BrowserRun`. One tool is one browser. */
+    filenameSuffix?: string;
     browserType?: BrowserName;
     headless?: boolean;
     viewport?: { width: number; height: number };
@@ -331,12 +346,16 @@ class ScreenshotTool {
     /** See `UserConfig.deterministic`. */
     deterministic?: DeterministicSetting;
   }) {
-    this.browserConfig = resolveBrowserConfig(
-      options.browser ?? {
-        headless: options.headless !== false, // Default to headless
-        instances: [{ browser: options.browserType || "chromium" }],
-      },
+    const [{ browser }] = toBrowserRuns(
+      resolveBrowserConfig(
+        options.browser ?? {
+          headless: options.headless !== false, // Default to headless
+          instances: [{ browser: options.browserType || "chromium" }],
+        },
+      ),
     );
+    this.browserConfig = browser;
+    this.filenameSuffix = options.filenameSuffix ?? "";
     this.browserType = this.browserConfig.instances[0].browser;
     this.headless = this.browserConfig.headless;
     this.viewport = options.viewport || { width: 1920, height: 1080 };
@@ -352,7 +371,7 @@ class ScreenshotTool {
 
     this.baseLogger = getLogger();
     this.logger = this.baseLogger;
-    this.retries = options.retries || 2;
+    this.retries = options.retries ?? 1;
     this.filesystem = new ScreenshotFileSystem(this.outputDir);
   }
 
@@ -402,18 +421,19 @@ class ScreenshotTool {
       return base;
     }
 
-    if (override.type === "gmsd" || base.type === "gmsd") {
-      const gmsdBase: DiffOptionsGMSD =
-        base.type === "gmsd" ? base : defaultGMSDDiffConfig;
+    // The other algorithm's settings mean nothing to this one, so switching
+    // starts from its defaults.
+    const type = override.type ?? base.type;
+    const merged =
+      type === base.type
+        ? { ...base, ...override, type }
+        : this.resolveDiffOptions({ ...override, type } as DiffOptions);
 
-      return { ...gmsdBase, ...override, type: "gmsd" };
+    if (type === "gmsd" && (merged as DiffConfig).threshold !== undefined) {
+      throw new Error(GMSD_THRESHOLD_RENAMED);
     }
 
-    return {
-      ...(base as DiffOptionsPixel),
-      ...(override as DiffOptionsPixel),
-      type: "pixel",
-    };
+    return merged as DiffOptions;
   }
 
   /**
@@ -738,7 +758,9 @@ class ScreenshotTool {
 
     try {
       // Generate filename - save to actual directory
-      const filepath = this.filesystem.getActualFilePath(filename);
+      const filepath = this.filesystem.getActualFilePath(
+        this.toBrowserFilename(filename),
+      );
 
       // Ensure parent directories exist before taking screenshot
       await this.filesystem.ensureParentDir(filepath);
@@ -913,7 +935,8 @@ class ScreenshotTool {
 
     try {
       // Generate filename and take screenshot - save to actual directory
-      const filepath = this.filesystem.getActualFilePath(filename);
+      const actualFilename = this.toBrowserFilename(filename);
+      const filepath = this.filesystem.getActualFilePath(actualFilename);
 
       const screenshotSettings: ScreenshotSettings = {
         fullPage: options.fullPage ?? this.fullPage,
@@ -938,7 +961,7 @@ class ScreenshotTool {
 
       // Save screenshot to actual directory
       await this.filesystem.writeActualFile(
-        filename,
+        actualFilename,
         retryScreenshot.screenshotPath,
       );
       this.logger.debug(`Actual screenshot saved: ${filepath}`);
@@ -957,7 +980,9 @@ class ScreenshotTool {
         retryScreenshot.comparisonResult?.diffBuffer &&
         !retryScreenshot.passed
       ) {
-        const diffFilename = options.diffImageFilename || filename;
+        const diffFilename = this.toBrowserFilename(
+          options.diffImageFilename || filename,
+        );
         // Save to diff directory
         diffImagePath = this.filesystem.getDiffFilePath(diffFilename);
 
@@ -999,7 +1024,9 @@ class ScreenshotTool {
         }
 
         if (!diffImagePath) {
-          const diffFilename = options.diffImageFilename || filename;
+          const diffFilename = this.toBrowserFilename(
+            options.diffImageFilename || filename,
+          );
           diffImagePath = this.filesystem.getDiffFilePath(diffFilename);
           const diffBuffer = await createDiffSizePngImage(200, 200);
 
@@ -1046,7 +1073,7 @@ class ScreenshotTool {
         describePixelRatioMismatch(pixelRatio.expected, pixelRatio.actual),
       );
     }
-    const attempts = ratioMismatch ? 1 : this.retries;
+    const attempts = ratioMismatch ? 1 : this.retries + 1;
 
     for (let i = 0; i < attempts; i++) {
       try {
@@ -1078,7 +1105,7 @@ class ScreenshotTool {
         if (i === attempts - 1 && !comparisonResult.passed) {
           if (!ratioMismatch) {
             this.logger.error(
-              `Failed to match screenshot after ${this.retries} retries`,
+              `Failed to match screenshot after ${attempts} attempt(s)`,
             );
             const elsewhere = describeEnvironmentMismatch(
               await readEnvironment(referenceImage),
@@ -1112,7 +1139,7 @@ class ScreenshotTool {
         }
       } catch (error) {
         this.logger.error(
-          `Error taking screenshot after ${i + 1} retries:`,
+          `Error taking screenshot on attempt ${i + 1} of ${attempts}:`,
           (error as Error).message,
         );
       }
@@ -1123,6 +1150,20 @@ class ScreenshotTool {
       comparisonResult: null,
       passed: false,
     };
+  }
+
+  /**
+   * What this browser saves the screenshot a plugin calls `filename` as.
+   *
+   * Applied wherever a file is written, not once at the top, because a plugin
+   * can enter at any of those points. Naming a file twice changes nothing.
+   */
+  private toBrowserFilename(filename: string): string {
+    const name = filename.replace(/\.png$/i, "");
+    if (!this.filenameSuffix || name.endsWith(this.filenameSuffix)) {
+      return filename;
+    }
+    return `${name}${this.filenameSuffix}${filename.slice(name.length)}`;
   }
 
   /**
@@ -1163,11 +1204,39 @@ class ScreenshotTool {
   }
 
   /**
+   * Fail when two of a capture's screenshots would be saved as the same file,
+   * where the last one would silently win. Case is ignored, as macOS and
+   * Windows do. Skipped variants write nothing, so they cannot clash.
+   */
+  private assertDistinctFilenames(
+    filename: string,
+    variants: readonly ScreenshotVariant[],
+  ) {
+    const seen = new Map([
+      [this.toBrowserFilename(filename).toLowerCase(), "The screenshot itself"],
+    ]);
+
+    for (const variant of variants) {
+      if (variant.options?.skip) continue;
+      const variantFilename = this.toBrowserFilename(
+        this.getVariantFilename(filename, variant),
+      );
+      const other = seen.get(variantFilename.toLowerCase());
+      if (other) {
+        throw new Error(
+          `${other} and "${variant.id}" would both be saved as ${variantFilename}. Give each variant its own \`id\` or \`filename\`.`,
+        );
+      }
+      seen.set(variantFilename.toLowerCase(), `"${variant.id}"`);
+    }
+  }
+
+  /**
    * Captures a single screenshot with the given options
    */
   private async captureSingleScreenshot(
     page: Page,
-    filename: string,
+    pluginFilename: string,
     options: ScreenshotSettings,
     extras: {
       saveDiffImage?: boolean;
@@ -1176,6 +1245,7 @@ class ScreenshotTool {
       captureStart?: number;
     } = {},
   ): Promise<ScreenshotCaptureDetails> {
+    const filename = this.toBrowserFilename(pluginFilename);
     const result: ScreenshotCaptureDetails = { filename };
 
     if (options.skip) {
@@ -1185,7 +1255,9 @@ class ScreenshotTool {
 
     const start = extras.captureStart ?? performance.now();
     const saveDiff = extras.saveDiffImage ?? false;
-    const diffFilename = extras.diffImageFilename ?? filename;
+    const diffFilename = this.toBrowserFilename(
+      extras.diffImageFilename ?? filename,
+    );
     const diffOverride = extras.diff;
 
     // This capture decides the screenshot's diff afresh: whatever the last run
@@ -1224,7 +1296,7 @@ class ScreenshotTool {
     // claim a file it never wrote. A failing sink is the observer's problem and
     // must not fail the capture.
     try {
-      this.captureSink?.(page, filename);
+      this.captureSink?.(page, filename, result);
     } catch {
       // ignored
     }
@@ -1262,6 +1334,8 @@ class ScreenshotTool {
       };
     }
 
+    this.assertDistinctFilenames(filename, variants);
+
     // Capture base screenshot
     const baseCaptureResult = await this.captureSingleScreenshot(
       page,
@@ -1275,6 +1349,7 @@ class ScreenshotTool {
       },
     );
 
+    baseResult.filename = baseCaptureResult.filename;
     baseResult.filepath = baseCaptureResult.filepath;
     baseResult.comparisonResult = baseCaptureResult.comparisonResult;
     baseResult.diffImagePath = baseCaptureResult.diffImagePath;
@@ -1316,6 +1391,7 @@ class ScreenshotTool {
         },
       );
 
+      variantResult.filename = variantCaptureResult.filename;
       variantResult.filepath = variantCaptureResult.filepath;
       variantResult.comparisonResult = variantCaptureResult.comparisonResult;
       variantResult.diffImagePath = variantCaptureResult.diffImagePath;
@@ -1374,6 +1450,10 @@ class ScreenshotTool {
       throw new Error("Browser not initialized");
     }
 
+    if (!baseOptions.skip) {
+      this.assertDistinctFilenames(baseFilename, variants);
+    }
+
     const baseResult: ScreenshotCaptureDetails = { filename: baseFilename };
     const variantResults: ScreenshotVariantCaptureDetails[] = [];
 
@@ -1405,6 +1485,7 @@ class ScreenshotTool {
       },
     );
 
+    baseResult.filename = baseCaptureResult.filename;
     baseResult.filepath = baseCaptureResult.filepath;
     baseResult.comparisonResult = baseCaptureResult.comparisonResult;
     baseResult.diffImagePath = baseCaptureResult.diffImagePath;
@@ -1463,6 +1544,7 @@ class ScreenshotTool {
         },
       );
 
+      variantResult.filename = variantCaptureResult.filename;
       variantResult.filepath = variantCaptureResult.filepath;
       variantResult.comparisonResult = variantCaptureResult.comparisonResult;
       variantResult.diffImagePath = variantCaptureResult.diffImagePath;
@@ -1478,10 +1560,11 @@ class ScreenshotTool {
   }
 
   /**
-   * Gets the exponential backoff delay
+   * How long to wait before attempt `i`: the configured `delay`, plus an
+   * exponential backoff from the second attempt on.
    */
   getIncBackoffDelay(i: number, delay: number): number {
-    return i > 0 ? 500 * 2 ** (i - 1) + (delay || 0) : 0;
+    return (i > 0 ? 500 * 2 ** (i - 1) : 0) + (delay || 0);
   }
 
   /**

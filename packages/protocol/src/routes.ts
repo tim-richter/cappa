@@ -95,6 +95,18 @@ export const routes = {
 /** Prefix under which screenshot images are served. */
 export const ASSET_PREFIX = "/assets/screenshots";
 
+/**
+ * Prefix for a small version of the same image. Below `ASSET_PREFIX`, as the
+ * cookie that opens the images is only sent there.
+ */
+export const THUMBNAIL_PREFIX = `${ASSET_PREFIX}/thumbnails`;
+
+/** The thumbnail of a screenshot image, or `url` itself if it is not one. */
+export const toThumbnailUrl = (url: string): string =>
+  url.startsWith(`${ASSET_PREFIX}/`)
+    ? `${THUMBNAIL_PREFIX}${url.slice(ASSET_PREFIX.length)}`
+    : url;
+
 /** Header carrying the access token when the server is not on loopback. */
 export const TOKEN_HEADER = "x-cappa-token";
 

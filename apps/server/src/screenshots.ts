@@ -4,6 +4,7 @@ import {
 } from "@cappa/protocol";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import { withImageVersions } from "./images";
 import { type ScreenshotView, transform } from "./util";
 
 /**
@@ -54,7 +55,11 @@ export const screenshotsPlugin: FastifyPluginAsync = async (fastify) => {
       );
     }
 
-    return screenshots;
+    return Promise.all(
+      screenshots.map((screenshot) =>
+        withImageVersions(screenshot, fastify.outputDir),
+      ),
+    );
   });
 
   // Must be registered before `/:id`, or "approve-batch" is read as an id.
@@ -84,6 +89,6 @@ export const screenshotsPlugin: FastifyPluginAsync = async (fastify) => {
       return;
     }
 
-    return screenshot;
+    return withImageVersions(screenshot, fastify.outputDir);
   });
 };

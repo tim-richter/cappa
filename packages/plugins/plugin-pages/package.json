@@ -1,6 +1,6 @@
 {
   "name": "@cappa/plugin-pages",
-  "version": "0.5.2",
+  "version": "1.0.0-rc.0",
   "description": "Pages plugin for Cappa - takes screenshots of URLs",
   "publishConfig": {
     "access": "public"
@@ -13,6 +13,9 @@
     "dist"
   ],
   "license": "MIT",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "author": "Tim Richter",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -40,11 +43,11 @@
     "visual-testing"
   ],
   "dependencies": {
-    "@cappa/core": "workspace:*",
     "@cappa/logger": "workspace:*"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
+    "@cappa/core": "workspace:*",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "@vitest/ui": "catalog:",
@@ -52,5 +55,8 @@
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@cappa/core": "workspace:^"
   }
 }

@@ -10,7 +10,7 @@ import {
   VERDICT_LABELS,
   type VerdictLabel,
   writeAgentVerdict,
-} from "@cappa/core";
+} from "@cappa/core/internal";
 import { getLogger } from "@cappa/logger";
 import chalk from "chalk";
 import { type Command, InvalidArgumentError } from "commander";
@@ -22,6 +22,7 @@ import {
   type SkillStack,
 } from "../utils/agentSkills";
 import { judgeCommandRefusal } from "../utils/judgeGuard";
+import { warnAboutUncaptured } from "../utils/uncaptured";
 
 /**
  * `cappa agent` — visual review for coding agents.
@@ -129,7 +130,11 @@ export const agentCheck = (options: CheckOptions) =>
       });
     }
 
-    if (report.entries.length > 0) {
+    // On stderr under --json too: an uncaptured baseline is unverified, and
+    // "everything passed" would be the wrong thing to conclude from the report.
+    const uncaptured = await warnAboutUncaptured(config.outputDir);
+
+    if (uncaptured > 0 || report.entries.length > 0) {
       process.exitCode = 1;
     }
   });

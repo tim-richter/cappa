@@ -16,7 +16,7 @@ Runs Playwright to render every configured scenario and writes the resulting ima
 configured `outputDir`. Use flags such as `--log-level` to adjust verbosity when diagnosing
 flaky tests.
 
-If the config has a [`webServer`](/configuration#webserver), capture starts the app under test
+If the config has a [`webServer`](/cappa/configuration#webserver), capture starts the app under test
 first and stops it when it is done.
 
 Use `--ci` to run capture in CI mode. In CI mode, Cappa executes the `onFail` callback after
@@ -30,21 +30,36 @@ cappa capture
 Cappa also enables the same CI mode automatically when `CI=true` is set in the environment, so
 `cappa capture` behaves like `cappa capture --ci` in most CI/CD pipelines.
 
-Use `--filter` (or `-f`) to capture only tasks whose id matches a glob pattern. This is useful
-when you want to iterate on a single component without re-capturing everything. The pattern is
-matched against each task's id using Node's built-in glob matching.
+Use `--filter` (or `-f`) to capture only some tasks. This is useful when you want to iterate on a
+single component without re-capturing everything.
 
 ```bash
-# capture only button stories
-cappa capture --filter "button*"
+# every task with "button" in its id
+cappa capture --filter button
 
-# capture a single story by exact id
-cappa capture -f "card--default"
+# a glob, matched against the whole id
+cappa capture --filter "button--*"
+
+# a single story by exact id
+cappa capture -f card--default
+
+# several at once
+cappa capture --filter button "card--*"
 ```
+
+A pattern that is exactly the id of a task selects only that task. Otherwise one with glob characters
+(`*`, `?`, `[]`, `{}`) has to match the whole id, and any other selects every id that contains it. Case
+is ignored. When nothing matches, the command exits with code `1`.
+
+[`cappa approve --filter`](#cappa-approve) works the same way, so the filter you captured with also
+approves what it captured.
 
 A filtered run replaces only the screenshots it captures. Every other screenshot keeps its result
 from the last run, rather than losing its capture and showing up as `deleted`. A full run (no
 filter) still starts from an empty `actual/` and `diff/`.
+
+A task fails when any screenshot it takes, variants included, differs from its baseline or has
+none. The failure report names the screenshots.
 
 When a filter is active, Cappa displays a hint box and logs how many tasks matched per plugin so
 you can verify the pattern is selecting what you expect.
@@ -80,13 +95,13 @@ them apart answers what the exit code cannot: whether the capture broke, or whet
 found differences. Identical errors from one plugin — every story failing because Storybook is
 not reachable, say — collapse into one entry, with the first task's `taskId` and a `count`.
 `percentDifference` is included per result when
-[`diff.interpret`](/configuration#diffinterpret) is enabled. When a plugin throws, the output is
+[`diff.interpret`](/cappa/configuration#diffinterpret) is enabled. When a plugin throws, the output is
 `{ "ok": false, "runId": "…", "error": "…" }`. `--json` cannot be combined with `--watch`.
 
 ### Change report
 
 When a run fails, Cappa prints a **Changed Screenshots** box after the failure report listing every
-changed screenshot with its diff percentage. When [`diff.interpret`](/configuration#diffinterpret)
+changed screenshot with its diff percentage. When [`diff.interpret`](/cappa/configuration#diffinterpret)
 is enabled, the box also includes the severity, the human-readable summary and each detected region
 with its change type, position and bounding box:
 
@@ -155,7 +170,7 @@ for screenshots you did not touch stay where they are.
 
 `--watch` cannot be combined with `--ci` (CI captures once and exits) or with `--server` (a remote
 host cannot see the files on your machine). Both combinations fail with a message rather than
-quietly doing half of what you asked. See [Custom Plugins](/custom-plugins#watch-support) for
+quietly doing half of what you asked. See [Custom Plugins](/cappa/custom-plugins#watch-support) for
 teaching your own plugin which tasks a file affects.
 
 ### Capturing against a remote host
@@ -168,7 +183,7 @@ and the exit code are the same as a local run.
 cappa capture --server http://build-host:3000 --token "$CAPPA_TOKEN"
 ```
 
-See [Remote capture](/remote-capture) for the full setup and the two ways a remote run differs.
+See [Remote capture](/cappa/remote-capture) for the full setup and the two ways a remote run differs.
 
 ## `cappa serve`
 
@@ -188,7 +203,7 @@ cappa serve --read-only                      # serve a report; refuse captures
 | `--port <port>` | Port to listen on. Defaults to `review.port`; the next free port if it is taken. |
 | `--strict-port` | Exit with an error if the port is taken instead of moving to the next one. |
 | `--host <host>` | Host to bind. A non-loopback host **requires** a token. |
-| `--token <token>` | Access token required on every `/api/*` request. Falls back to `CAPPA_TOKEN`. |
+| `--token <token>` | Access token required on every `/api/*` request and screenshot image. Falls back to `CAPPA_TOKEN`. |
 | `--read-only` | Refuse capture, approval and every other mutation. |
 | `--no-ui` | Serve the API only; skip the review UI's static files. |
 
@@ -230,12 +245,12 @@ one that came after it, so you can work straight through the changed screenshots
 itself is gone at that point, so the UI moves on to the next one rather than staying on a page that
 no longer has anything to show.
 
-When [`diff.interpret`](/configuration#diffinterpret) is enabled, changed screenshots also show a
+When [`diff.interpret`](/cappa/configuration#diffinterpret) is enabled, changed screenshots also show a
 severity badge, a summary banner and interactive, color-coded region overlays on the diff view so
 you can see at a glance what changed and where.
 
 The review UI can also **drive the capture itself**: start a run, watch it live, cancel it, or
-re-capture a single screenshot without leaving the page. See [Interactive UI](/interactive-ui).
+re-capture a single screenshot without leaving the page. See [Interactive UI](/cappa/interactive-ui).
 
 ```bash
 cappa review --port 4000        # override review.port
@@ -273,26 +288,48 @@ During approval Cappa re-compares the latest actual image against the existing b
 updates the expected file when they truly differ. This prevents identical images with minor binary
 differences from needlessly churning in version control and keeps your baseline commits tidy.
 
-Use `--filter` to approve only a subset of screenshots by name or path. Matching is a
-case-insensitive substring search, so `--filter button` matches `Button/Primary`,
-`Button/Secondary`, and so on. Pass the flag multiple times to supply more than one pattern —
-a screenshot is approved if it matches any of them.
+Use `--filter` to approve only some screenshots. It takes the same patterns as
+[`cappa capture --filter`](#cappa-capture), matched against both the name of a screenshot and the id of
+the task that took it. When nothing matches, the command exits with code `1`.
 
 ```bash
-cappa approve --filter Button --filter Input
+# whatever the same filter captured, variants included
+cappa approve --filter "button--*"
+
+# every screenshot with "button" or "input" in its name
+cappa approve --filter button input
+
+# exactly one screenshot, by the name in the report
+cappa approve --filter button/primary--dark
 ```
+
+### Deleted baselines
+
+Approving a `deleted` screenshot removes its baseline, so Cappa only lists one as `deleted` when the
+last `cappa capture` established that the screenshot is gone: its story or page no longer exists,
+or its task ran and did not take it. A baseline that merely has no capture is left alone, and
+`approve`, `status` and `agent check` warn about it. That is the case when:
+
+- nothing was captured yet, as on a fresh checkout
+- a `--filter` left its task out
+- its task failed with an error, or the run was cancelled
+
+Run `cappa capture` without a filter, with every task going through, to settle these. When a task
+fails and Cappa never captured one of the missing baselines on this machine, it cannot tell whose
+it is, and keeps it.
 
 ## `cappa status`
 
 Summarizes the state of your screenshot directory, showing how many files are pending approval and
-whether any captures are missing. When any screenshots are `new`, `changed`, or `deleted`, the
-command exits with code `1`, making it suitable as a CI/script gate:
+whether any captures are missing. When any screenshots are `new`, `changed`, or `deleted`, or a
+baseline [was not captured](#deleted-baselines), the command exits with code `1`, making it suitable
+as a CI/script gate:
 
 ```bash
 cappa status && deploy.sh
 ```
 
-When [`diff.interpret`](/configuration#diffinterpret) is enabled, `status` also prints a per-screenshot
+When [`diff.interpret`](/cappa/configuration#diffinterpret) is enabled, `status` also prints a per-screenshot
 breakdown of the changed screenshots, including the diff percentage, severity, region count, a
 human-readable summary of what changed and the individual regions — the same report
 [`cappa capture`](#change-report) prints on failure, and it accepts the same `--max-regions` flag.
@@ -302,7 +339,7 @@ human-readable summary of what changed and the individual regions — the same r
 Visual review for coding agents: `cappa agent check` hands every changed screenshot to an agent
 as small region crops, `cappa agent judge` records its verdicts,
 `cappa agent approve` approves by exact name or by verdict, and `cappa agent init` installs the
-skill. See [Agent review](/agent-review).
+skill. See [Agent review](/cappa/agent-review).
 
 ```bash
 cappa agent init
@@ -311,7 +348,7 @@ cappa agent check --json
 
 ## `cappa browser build`
 
-Rebuilds the image for [`playwright({ container: { build } })`](/configuration#custom-images),
+Rebuilds the image for [`playwright({ container: { build } })`](/cappa/configuration#custom-images),
 then removes the containers still running the previous build, so the next capture starts a fresh
 one. Cappa already rebuilds on its own when the Playwright version or the Dockerfile changes; use
 this for what it cannot see, such as files the Dockerfile `COPY`s or newer packages in the apt
@@ -328,7 +365,7 @@ Fails with a message when no `container.build` is configured. The container CLI 
 ## `cappa browser down`
 
 Removes every Playwright container cappa started for
-[`playwright({ container })`](/configuration#container), whatever its version. Containers stay
+[`playwright({ container })`](/cappa/configuration#container), whatever its version. Containers stay
 running between captures by default (`keepAlive`), so this is how you reclaim them.
 
 ```bash

@@ -1,4 +1,4 @@
-import type { InterpretResult } from "@cappa/core";
+import type { InterpretResult } from "@cappa/core/internal";
 import type { ChangedScreenshot } from "@cappa/protocol";
 import { useState } from "react";
 import { getPixelRatios } from "../pixelRatio";

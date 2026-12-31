@@ -2,12 +2,12 @@ import type { PluginDef, UserConfig } from "@cappa/core";
 
 export async function getPlugins(
   plugins: UserConfig["plugins"],
-): Promise<PluginDef[]> {
+): Promise<PluginDef<any, any>[]> {
   if (!plugins) {
     return [];
   }
 
-  const loadedPlugins: PluginDef[] = [];
+  const loadedPlugins: PluginDef<any, any>[] = [];
 
   for (const plugin of plugins) {
     if (typeof plugin === "function") {

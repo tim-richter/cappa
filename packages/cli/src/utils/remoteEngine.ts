@@ -1,5 +1,5 @@
 import { createClient, ProtocolMismatchError } from "@cappa/client";
-import type { CaptureEngine } from "@cappa/core";
+import type { CaptureEngine } from "@cappa/core/internal";
 import type { ReportableScreenshot } from "./describeChanges";
 
 /**

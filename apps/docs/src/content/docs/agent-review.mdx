@@ -8,7 +8,7 @@ changed screenshot is handed to the agent as small crops of each changed region 
 full-page screenshots. The agent looks at each one and writes a verdict, Cappa folds it back in,
 and the agent approves what you confirm — or, because it has your code, fixes what is broken.
 
-Nothing is labelled without being looked at. Cappa's [diff threshold](/configuration) already
+Nothing is labelled without being looked at. Cappa's [diff threshold](/cappa/configuration) already
 absorbs sub-pixel rendering differences, so a screenshot that reaches `changed` differs by more
 than your project tolerates. Guessing what kind of change it is from pixel statistics labels
 exactly the changes that matter wrongly: a larger font reads as a harmless shift and recolour.
@@ -48,7 +48,7 @@ the root. Override it with `--runner "<command>"`.
 Commit the files and tailor them to your project. Re-running `init` skips files you modified,
 unless you pass `--force`.
 
-When `cappa.config.ts` has no [`webServer`](/configuration#webserver), `init` points that out:
+When `cappa.config.ts` has no [`webServer`](/cappa/configuration#webserver), `init` points that out:
 without one, the agent has to work out how to start your Storybook or app by itself. `init` never
 edits the config.
 
@@ -120,7 +120,7 @@ copy, and keep `.agents/skills` in sync for other agents.
 ## How a review runs
 
 1. **Capture**: the agent runs `cappa capture --json` (see
-   [machine-readable output](/cli#machine-readable-output)). With a `webServer`, that also starts
+   [machine-readable output](/cappa/cli#machine-readable-output)). With a `webServer`, that also starts
    and stops the app under test.
 2. **Check**: `cappa agent check --json` writes a judgment request for every changed screenshot,
    which the agent reads instead of the full screenshots:
@@ -197,7 +197,8 @@ to confirm. Once judged, an entry carries `verdict: { label, headline, action }`
 | `--max-tile-regions <n>` | Regions rendered into each `regions.png` (default 8). |
 | `--json` | Print the summary as JSON and nothing else. |
 
-Exits with `1` while any screenshot is changed, new or deleted, like `cappa status`.
+Exits with `1` while any screenshot is changed, new or deleted, or a baseline
+[was not captured](/cappa/cli#deleted-baselines) (a warning on stderr names it), like `cappa status`.
 
 ### `cappa agent judge`
 
@@ -220,7 +221,7 @@ cappa agent approve example/button/primary --json
 cappa agent approve --label intentional-likely --json
 ```
 
-Approves screenshots by **exact** name — unlike `cappa approve --filter`, which matches substrings —
+Approves screenshots by **exact** name — unlike `cappa approve --filter`, which also takes parts of names and globs —
 or every changed screenshot whose current verdict carries a label. A screenshot awaiting judgment
 has no label, so `--label` never approves it. Refused when `CI` is set, so
 baselines only change on developer machines.

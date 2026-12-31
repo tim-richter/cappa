@@ -66,6 +66,22 @@ describe("sanitizeName", () => {
   });
 });
 
+describe("names without ASCII letters or digits", () => {
+  it("keeps the letters of a part that would end up empty", () => {
+    expect(sanitizeName("日本語")).toBe("日本語.png");
+    expect(sanitizeName("docs/日本語 ページ")).toBe("docs/日本語-ページ.png");
+  });
+
+  it("leaves names that work today as they are", () => {
+    expect(sanitizeName("Über uns")).toBe("ber-uns.png");
+  });
+
+  it("rejects a name with nothing usable in it", () => {
+    expect(() => sanitizeName("***")).toThrow('"***"');
+    expect(() => sanitizeName("docs/***")).toThrow('"docs/***"');
+  });
+});
+
 describe("resolveWaitStrategy", () => {
   it("returns defaults when no overrides provided", () => {
     const result = resolveWaitStrategy();

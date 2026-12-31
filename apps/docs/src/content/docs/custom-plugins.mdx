@@ -8,9 +8,9 @@ notifications. Start by creating a function that returns an object conforming to
 `@cappa/core`.
 
 ```ts
-import type { CappaPlugin } from '@cappa/core';
+import type { Plugin } from '@cappa/core';
 
-export function myPlugin(): CappaPlugin {
+export const myPlugin: Plugin = () => {
   return {
     name: 'my-plugin',
     description: 'My plugin description',
@@ -22,7 +22,7 @@ export function myPlugin(): CappaPlugin {
     discover: async () => {
       return [
         {
-          name: 'my-page',
+          id: 'my-page',
           url: 'https://example.com',
         },
       ];
@@ -33,31 +33,72 @@ export function myPlugin(): CappaPlugin {
      * 
      * You may initialize the page with custom logic, e.g. add a custom header, or wait for a specific element to be visible.
      */
-    initPage: async (page, screenshotTool) => {
-      return {
-        page,
-        screenshotTool,
-      };
+    initPage: async (page) => {
+      await page.setExtraHTTPHeaders({ 'x-screenshot': 'true' });
     },
     /**
      * Execute a single task
      * This is called once per task
      */
     execute: async (task, page, screenshotTool) => {
-      await screenshotTool.capture(page, 'my-page', {
+      await page.goto(task.url);
+
+      // The filename needs the `.png` extension, and must be the task's own:
+      // a task that overwrites another one's screenshot fails.
+      await screenshotTool.capture(page, `${task.id}.png`, {
         fullPage: true,
         viewport: { width: 1024, height: 768 },
       }, {
         saveDiffImage: true,
-        diffImageFilename: 'my-page-diff.png',
       });
     }
   };
 }
 ```
 
+Cappa decides whether a task passed from the screenshots it took through `screenshotTool`, variants
+included: one that differs from its baseline, or has none yet, fails the task whatever `execute`
+returns. Return `{ error: 'message' }` to fail a task for a reason of your own, or
+`{ skipped: true }` when it deliberately took no screenshot.
+
 Register the plugin in `cappa.config.ts` and iterate on the callbacks until they match your use
 case. Combine plugins to orchestrate complex capture flows without bloating the core CLI.
+
+## Options, task data and page context
+
+`Plugin` takes three types, in this order. Each one you leave out is `unknown`:
+
+| Type | What it is |
+| --- | --- |
+| Options | What users pass to your plugin in `cappa.config.ts`. |
+| Task data | The `data` that `discover` puts on a task, for `execute` and `watch.resolve` to read. |
+| Page context | What `initPage` returns. `execute` gets it as its fourth argument. |
+
+```ts
+import type { Plugin } from '@cappa/core';
+
+type Options = { baseUrl: string };
+type Data = { theme: 'light' | 'dark' };
+type Context = { userAgent: string };
+
+export const themePlugin: Plugin<Options, Data, Context> = (options) => ({
+  name: 'theme-plugin',
+  description: 'Takes the home page in both themes',
+  discover: async () => [
+    { id: 'home-light', url: `${options?.baseUrl}`, data: { theme: 'light' } },
+    { id: 'home-dark', url: `${options?.baseUrl}`, data: { theme: 'dark' } },
+  ],
+  initPage: async (page) => ({
+    userAgent: await page.evaluate(() => navigator.userAgent),
+  }),
+  execute: async (task, page, screenshotTool, context) => {
+    console.log(context.userAgent);
+    await page.emulateMedia({ colorScheme: task.data?.theme });
+    await page.goto(task.url);
+    await screenshotTool.capture(page, `${task.id}.png`, {}, { saveDiffImage: true });
+  },
+});
+```
 
 ## Watch support
 

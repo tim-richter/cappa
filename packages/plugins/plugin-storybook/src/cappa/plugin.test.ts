@@ -105,24 +105,24 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
   describe("includeStories predicate", () => {
     it("should include stories when predicate returns true for exact id", async () => {
       const plugin = cappaPluginStorybook({
-        storybookUrl: "http://localhost:6006",
+        url: "http://localhost:6006",
         includeStories: (s) => s.id === "button--primary",
       });
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(1);
-      expect(result[0]?.data.story.id).toBe("button--primary");
+      expect(result[0]?.data?.story.id).toBe("button--primary");
     });
 
     it("should include stories when predicate matches by id prefix", async () => {
       const plugin = cappaPluginStorybook({
-        storybookUrl: "http://localhost:6006",
+        url: "http://localhost:6006",
         includeStories: (s) => s.id.startsWith("button--"),
       });
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(2);
-      expect(result.map((r) => r.data.story.id)).toEqual([
+      expect(result.map((r) => r.data?.story.id)).toEqual([
         "button--primary",
         "button--secondary",
       ]);
@@ -130,13 +130,13 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
     it("should include stories when predicate matches by title", async () => {
       const plugin = cappaPluginStorybook({
-        storybookUrl: "http://localhost:6006",
+        url: "http://localhost:6006",
         includeStories: (s) => s.title === "Button",
       });
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(2);
-      expect(result.map((r) => r.data.story.id)).toEqual([
+      expect(result.map((r) => r.data?.story.id)).toEqual([
         "button--primary",
         "button--secondary",
       ]);
@@ -144,24 +144,24 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
     it("should include stories when predicate matches by name", async () => {
       const plugin = cappaPluginStorybook({
-        storybookUrl: "http://localhost:6006",
+        url: "http://localhost:6006",
         includeStories: (s) => s.name === "Primary",
       });
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(1);
-      expect(result[0]?.data.story.id).toBe("button--primary");
+      expect(result[0]?.data?.story.id).toBe("button--primary");
     });
 
     it("should include stories when predicate matches by filePath", async () => {
       const plugin = cappaPluginStorybook({
-        storybookUrl: "http://localhost:6006",
+        url: "http://localhost:6006",
         includeStories: (s) => s.filePath.startsWith("Button/"),
       });
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(2);
-      expect(result.map((r) => r.data.story.id)).toEqual([
+      expect(result.map((r) => r.data?.story.id)).toEqual([
         "button--primary",
         "button--secondary",
       ]);
@@ -169,14 +169,14 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
     it("should include stories when predicate matches multiple", async () => {
       const plugin = cappaPluginStorybook({
-        storybookUrl: "http://localhost:6006",
+        url: "http://localhost:6006",
         includeStories: (s) =>
           s.id.startsWith("button--") || s.id.startsWith("input--"),
       });
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(4);
-      expect(result.map((r) => r.data.story.id)).toEqual([
+      expect(result.map((r) => r.data?.story.id)).toEqual([
         "button--primary",
         "button--secondary",
         "input--default",
@@ -186,13 +186,13 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
     it("should include stories when predicate uses multiple fields", async () => {
       const plugin = cappaPluginStorybook({
-        storybookUrl: "http://localhost:6006",
+        url: "http://localhost:6006",
         includeStories: (s) => s.name === "Primary" || s.name === "Default",
       });
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(2);
-      expect(result.map((r) => r.data.story.id)).toEqual([
+      expect(result.map((r) => r.data?.story.id)).toEqual([
         "button--primary",
         "input--default",
       ]);
@@ -202,88 +202,88 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
   describe("excludeStories predicate", () => {
     it("should exclude stories when predicate returns true for exact id", async () => {
       const plugin = cappaPluginStorybook({
-        storybookUrl: "http://localhost:6006",
+        url: "http://localhost:6006",
         excludeStories: (s) => s.id === "button--primary",
       });
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(5);
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--primary",
       );
     });
 
     it("should exclude stories when predicate matches by id prefix", async () => {
       const plugin = cappaPluginStorybook({
-        storybookUrl: "http://localhost:6006",
+        url: "http://localhost:6006",
         excludeStories: (s) => s.id.startsWith("button--"),
       });
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(4);
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--primary",
       );
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--secondary",
       );
     });
 
     it("should exclude stories when predicate matches by title", async () => {
       const plugin = cappaPluginStorybook({
-        storybookUrl: "http://localhost:6006",
+        url: "http://localhost:6006",
         excludeStories: (s) => s.title === "Button",
       });
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(4);
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--primary",
       );
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--secondary",
       );
     });
 
     it("should exclude stories when predicate matches by name", async () => {
       const plugin = cappaPluginStorybook({
-        storybookUrl: "http://localhost:6006",
+        url: "http://localhost:6006",
         excludeStories: (s) => s.name === "Primary",
       });
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(5);
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--primary",
       );
     });
 
     it("should exclude stories when predicate matches by filePath", async () => {
       const plugin = cappaPluginStorybook({
-        storybookUrl: "http://localhost:6006",
+        url: "http://localhost:6006",
         excludeStories: (s) => s.filePath.startsWith("Button/"),
       });
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(4);
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--primary",
       );
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--secondary",
       );
     });
 
     it("should exclude stories when predicate matches multiple", async () => {
       const plugin = cappaPluginStorybook({
-        storybookUrl: "http://localhost:6006",
+        url: "http://localhost:6006",
         excludeStories: (s) =>
           s.id.startsWith("button--") || s.id.startsWith("input--"),
       });
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(2);
-      expect(result.map((r) => r.data.story.id)).toEqual([
+      expect(result.map((r) => r.data?.story.id)).toEqual([
         "card--basic",
         "card--advanced",
       ]);
@@ -293,38 +293,38 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
   describe("combined includeStories and excludeStories", () => {
     it("should apply include first, then exclude", async () => {
       const plugin = cappaPluginStorybook({
-        storybookUrl: "http://localhost:6006",
+        url: "http://localhost:6006",
         includeStories: () => true,
         excludeStories: (s) => s.id.startsWith("button--"),
       });
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(4);
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--primary",
       );
-      expect(result.map((r) => r.data.story.id)).not.toContain(
+      expect(result.map((r) => r.data?.story.id)).not.toContain(
         "button--secondary",
       );
     });
 
     it("should work with overlapping include and exclude", async () => {
       const plugin = cappaPluginStorybook({
-        storybookUrl: "http://localhost:6006",
+        url: "http://localhost:6006",
         includeStories: (s) => s.name === "Primary" || s.name === "Default",
         excludeStories: (s) => s.id.startsWith("button--"),
       });
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(1);
-      expect(result[0]?.data.story.id).toBe("input--default");
+      expect(result[0]?.data?.story.id).toBe("input--default");
     });
   });
 
   describe("edge cases", () => {
     it("should include all stories when neither option is provided", async () => {
       const plugin = cappaPluginStorybook({
-        storybookUrl: "http://localhost:6006",
+        url: "http://localhost:6006",
       });
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
@@ -333,7 +333,7 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
     it("should return no stories when include predicate matches none", async () => {
       const plugin = cappaPluginStorybook({
-        storybookUrl: "http://localhost:6006",
+        url: "http://localhost:6006",
         includeStories: (s) => s.id === "nonexistent--story",
       });
 
@@ -343,7 +343,7 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 
     it("should respect case-sensitive matching in predicate", async () => {
       const plugin = cappaPluginStorybook({
-        storybookUrl: "http://localhost:6006",
+        url: "http://localhost:6006",
         includeStories: (s) => s.title === "button",
       });
 
@@ -374,16 +374,28 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
       });
 
       const plugin = cappaPluginStorybook({
-        storybookUrl: "http://localhost:6006",
+        url: "http://localhost:6006",
         includeStories: (s) => s.id.startsWith("special--"),
       });
 
       const result = await plugin.discover({ connectionTimeout: 20000 } as any);
       expect(result).toHaveLength(1);
-      expect(result[0]?.data.story.id).toBe(
+      expect(result[0]?.data?.story.id).toBe(
         "special--with-dots.and-brackets[test]",
       );
     });
+  });
+});
+
+describe("renamed options", () => {
+  it.each([
+    ["storybookUrl", "url"],
+    ["waitForSelector", "wait.waitForSelector"],
+    ["waitForTimeout", "wait.waitForTimeout"],
+  ])("names what replaces %s at once", (before, now) => {
+    expect(() => cappaPluginStorybook({ [before]: "x" } as never)).toThrow(
+      `\`${before}\` option is now called \`${now}\``,
+    );
   });
 });
 
@@ -482,7 +494,7 @@ describe("console logging configuration", () => {
     // the browser, so it has to go through `getVariantFilename` (which
     // sanitizes it) rather than straight into the capture call.
     const plugin = cappaPluginStorybook({
-      storybookUrl: "http://localhost:6006",
+      url: "http://localhost:6006",
     });
 
     const page = createPage();
@@ -525,7 +537,7 @@ describe("console logging configuration", () => {
     page = createPage(),
   ) => {
     const plugin = cappaPluginStorybook({
-      storybookUrl: "http://localhost:6006",
+      url: "http://localhost:6006",
       ...options,
     });
     const screenshotTool = createScreenshotTool();
@@ -571,6 +583,61 @@ describe("console logging configuration", () => {
     }
   });
 
+  it("loads a story at the default viewport, not the previous story's", async () => {
+    const page = createPage();
+    const order: string[] = [];
+    page.setViewportSize = vi.fn(async (size?: { width: number }) => {
+      order.push(`viewport ${size?.width}`);
+    });
+    const { page: used } = await executeWith({}, {}, page);
+
+    expect(order).toEqual(["viewport 1024"]);
+    expect(
+      page.setViewportSize.mock.invocationCallOrder[0] as number,
+    ).toBeLessThan(used.goto.mock.invocationCallOrder[0] as number);
+    expect(used.goto).toHaveBeenCalledTimes(1);
+  });
+
+  it("loads a story with its own viewport again at that viewport", async () => {
+    const { page } = await executeWith(
+      {},
+      { viewport: { width: 375, height: 667 } },
+    );
+
+    expect(page.goto).toHaveBeenCalledTimes(2);
+    expect(page.setViewportSize).toHaveBeenLastCalledWith({
+      width: 375,
+      height: 667,
+    });
+    expect(
+      page.setViewportSize.mock.invocationCallOrder[1] as number,
+    ).toBeLessThan(page.goto.mock.invocationCallOrder[1] as number);
+  });
+
+  it("saves a story under the filename discovery gave it", async () => {
+    const plugin = cappaPluginStorybook({
+      url: "http://localhost:6006",
+      includeStories: ({ name }) => name === "With Icon",
+    });
+    vi.mocked(global.fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        entries: {
+          a: { ...story, id: "button--with-icon", name: "With Icon" },
+          b: { ...story, id: "button--icon", name: "WithIcon" },
+        },
+      }),
+    } as any);
+
+    const tasks = await plugin.discover({ connectionTimeout: 20000 } as any);
+
+    // The clash counts although the other story is not selected, so the name
+    // does not depend on the selection.
+    expect(tasks.map(({ data }) => data?.filename)).toEqual([
+      "button/button--with-icon.png",
+    ]);
+  });
+
   it("waits for the play function of a variant, not only the base shot", async () => {
     const page = createPage();
     page.evaluate = vi.fn(async (fn: any) =>
@@ -599,7 +666,7 @@ describe("console logging configuration", () => {
 
   it("layers wait options: plugin, then story, then variant", async () => {
     const { page, extras } = await executeWith(
-      { waitForTimeout: 5, wait: { waitForNetworkIdle: true } },
+      { wait: { waitForTimeout: 5, waitForNetworkIdle: true } },
       {
         wait: { waitForSelector: "[data-loaded]" },
         variants: [
@@ -624,7 +691,7 @@ describe("console logging configuration", () => {
 
   it("captures a story the addon never reports for, warning once per run", async () => {
     const plugin = cappaPluginStorybook({
-      storybookUrl: "http://localhost:6006",
+      url: "http://localhost:6006",
     });
 
     const page = createPage() as any;
@@ -662,7 +729,7 @@ describe("console logging configuration", () => {
 
   it("logs console events by default", async () => {
     const plugin = cappaPluginStorybook({
-      storybookUrl: "http://localhost:6006",
+      url: "http://localhost:6006",
     });
 
     const page = createPage();
@@ -703,7 +770,7 @@ describe("console logging configuration", () => {
       logConsoleEvents: false,
     };
     const plugin = cappaPluginStorybook({
-      storybookUrl: "http://localhost:6006",
+      url: "http://localhost:6006",
     });
     const context = (await plugin.initPage?.(
       page as any,
@@ -731,13 +798,13 @@ describe("console logging configuration", () => {
 
   it("passes diff algorithm types from story parameters to capture extras", async () => {
     const plugin = cappaPluginStorybook({
-      storybookUrl: "http://localhost:6006",
+      url: "http://localhost:6006",
     });
 
     const page = createPage() as any;
     page.goto = vi.fn(async () => {
       await page.exposeFunction.mock.calls[0][1](story.id, {
-        diff: { type: "gmsd", threshold: 0.2, downsample: 1 },
+        diff: { type: "gmsd", maxScore: 0.2, downsample: 1 },
         variants: [
           {
             id: "mobile",
@@ -762,7 +829,7 @@ describe("console logging configuration", () => {
 
     expect(captureExtras.diff).toEqual({
       type: "gmsd",
-      threshold: 0.2,
+      maxScore: 0.2,
       downsample: 1,
     });
     expect(captureExtras.variants?.mobile?.diff).toEqual({
@@ -774,7 +841,7 @@ describe("console logging configuration", () => {
 
   it("reloads the story so story-level args and globals reach the base shot", async () => {
     const plugin = cappaPluginStorybook({
-      storybookUrl: "http://localhost:6006",
+      url: "http://localhost:6006",
       storybook: { args: { size: "large" }, globals: { locale: "en" } },
     });
 
@@ -813,7 +880,7 @@ describe("console logging configuration", () => {
 
   it("does not reload a story that sets no args or globals", async () => {
     const plugin = cappaPluginStorybook({
-      storybookUrl: "http://localhost:6006",
+      url: "http://localhost:6006",
     });
 
     const page = createPage() as any;
@@ -840,7 +907,7 @@ describe("console logging configuration", () => {
 
   it("layers variant args and globals over the story-level ones", async () => {
     const plugin = cappaPluginStorybook({
-      storybookUrl: "http://localhost:6006",
+      url: "http://localhost:6006",
       storybook: { globals: { locale: "en" } },
     });
 
@@ -875,7 +942,7 @@ describe("console logging configuration", () => {
   });
   it("merges variant globals over the plugin-level globals", async () => {
     const plugin = cappaPluginStorybook({
-      storybookUrl: "http://localhost:6006",
+      url: "http://localhost:6006",
       storybook: { globals: { theme: "light", locale: "en" } },
     });
 
@@ -915,7 +982,7 @@ describe("console logging configuration", () => {
     parameters: Record<string, unknown>,
   ) => {
     const plugin = cappaPluginStorybook({
-      storybookUrl: "http://localhost:6006",
+      url: "http://localhost:6006",
       ...(pluginCrop === undefined ? {} : { crop: pluginCrop as any }),
     });
 
@@ -987,7 +1054,7 @@ describe("connection timeout", () => {
     );
 
     const plugin = cappaPluginStorybook({
-      storybookUrl: "http://localhost:6006",
+      url: "http://localhost:6006",
     });
 
     await expect(
@@ -1003,7 +1070,7 @@ describe("connection timeout", () => {
     );
 
     const plugin = cappaPluginStorybook({
-      storybookUrl: "http://localhost:6006",
+      url: "http://localhost:6006",
     });
 
     await expect(
@@ -1021,7 +1088,7 @@ describe("connection timeout", () => {
     });
 
     const plugin = cappaPluginStorybook({
-      storybookUrl: "http://localhost:6006",
+      url: "http://localhost:6006",
     });
 
     await plugin.discover({ connectionTimeout: 5000 } as any);
@@ -1077,7 +1144,7 @@ describe("cappaPluginStorybook - execute", () => {
     } as any;
 
     const plugin = cappaPluginStorybook({
-      storybookUrl: "http://localhost:6006",
+      url: "http://localhost:6006",
     });
 
     const result = await plugin.execute(
@@ -1097,7 +1164,7 @@ describe("cappaPluginStorybook - execute", () => {
       },
       createMockPage(),
       screenshotTool,
-      { latchMap: makeAutoResolveLatchMap() },
+      { latchMap: makeAutoResolveLatchMap() as any },
     );
 
     expect(result).toMatchObject({ success: false, isNew: true });

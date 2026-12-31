@@ -1,6 +1,8 @@
 import path from "node:path";
 import {
   type ConfigEnv,
+  DEFAULT_GMSD_MAX_SCORE,
+  type PluginDef,
   type ResolvedBrowserConfig,
   type ResolvedDeterministic,
   type ResolvedWebServerConfig,
@@ -8,11 +10,12 @@ import {
   resolveDeterministic,
   resolveWebServerConfig,
   type UserConfig,
-} from "@cappa/core";
+} from "@cappa/core/internal";
 import { getLogger } from "@cappa/logger";
 import { getPlugins, isPromise } from "./getPlugins";
 import type { ConfigResult } from "./loadConfig";
 import { loadConfig } from "./loadConfig";
+import { validateConfig } from "./validateConfig";
 
 /**
  * A config with every default applied.
@@ -21,12 +24,12 @@ import { loadConfig } from "./loadConfig";
  * `getConfig` fills all three of its fields, so callers should not have to
  * re-apply defaults that have already been applied. `webServer` is always a
  * list, with relative `cwd`s already resolved against the config's directory.
- * `browser` has its provider, `headless` and single instance filled in.
+ * `browser` has its provider, `headless` and instances filled in.
  */
 export type ResolvedUserConfig = Required<
   Omit<
     UserConfig,
-    "onFail" | "review" | "webServer" | "browser" | "deterministic"
+    "onFail" | "review" | "webServer" | "browser" | "deterministic" | "plugins"
   >
 > &
   Pick<UserConfig, "onFail"> & {
@@ -34,6 +37,7 @@ export type ResolvedUserConfig = Required<
     deterministic: ResolvedDeterministic | false;
     webServer: ResolvedWebServerConfig[];
     browser: ResolvedBrowserConfig;
+    plugins: PluginDef<any, any>[];
   };
 
 export type GetConfigOptions = {
@@ -85,6 +89,8 @@ export async function getConfig(
     throw new Error("Invalid configuration: no valid config found");
   }
 
+  validateConfig(userConfig);
+
   const diffConfig: UserConfig["diff"] = (() => {
     if (userConfig.diff?.type !== "gmsd") {
       return {
@@ -100,7 +106,7 @@ export async function getConfig(
 
     return {
       type: "gmsd",
-      threshold: userConfig.diff.threshold ?? 0.1,
+      maxScore: userConfig.diff.maxScore ?? DEFAULT_GMSD_MAX_SCORE,
       downsample: userConfig.diff.downsample ?? 0,
       c: userConfig.diff.c ?? 170,
     };
@@ -108,8 +114,8 @@ export async function getConfig(
 
   const configWithDefaults = {
     outputDir: userConfig.outputDir || "./screenshots",
-    retries: userConfig.retries || 2,
-    concurrency: userConfig.concurrency || 1,
+    retries: userConfig.retries ?? 1,
+    concurrency: userConfig.concurrency ?? 1,
     logConsoleEvents: userConfig.logConsoleEvents ?? true,
     diff: diffConfig,
     plugins: userConfig.plugins ? await getPlugins(userConfig.plugins) : [],

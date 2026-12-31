@@ -1,20 +1,21 @@
-# Core Package
+# @cappa/core
 
-This package contains the core functionality for Cappa.
-
-It is the foundation of the Cappa CLI and server.
-It wraps the Playwright API and provides a set of helpers for capturing screenshots.
-
-It also provides an api to interact with the local files system to store the screenshots.
-
-## Example
+What `cappa.config.ts` and custom plugins for [Cappa](https://github.com/tim-richter/cappa) import.
 
 ```ts
-import { ScreenshotTool } from "@cappa/core";
+import { defineConfig } from "@cappa/core";
+import { cappaPluginPages } from "@cappa/plugin-pages";
 
-const screenshotTool = new ScreenshotTool();
-
-screenshotTool.capture(page, "my-page", {
-  fullPage: true,
+export default defineConfig({
+  outputDir: "screenshots",
+  plugins: [cappaPluginPages({ pages: [{ url: "http://localhost:3000" }] })],
 });
 ```
+
+- `defineConfig` types the config.
+- `playwright` configures the browser (also at `@cappa/core/playwright`).
+- `Plugin`, `ScreenshotTool` and the other types are for writing a plugin.
+- `attachConsoleLogging` logs the browser console of a page a plugin opened itself.
+
+`@cappa/core/internal` is for Cappa's own packages. It is not covered by semantic versioning and changes in
+any release.

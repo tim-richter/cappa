@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { Filter } from "../filter";
 import type { PluginTask } from "../plugin";
 import type {
   RunnablePlugin,
@@ -79,7 +80,7 @@ export type WatchSessionOptions = {
   paths?: string[];
   /** Absolute or `cwd`-relative paths never to watch (the output directory). */
   ignoredPaths?: string[];
-  filter?: string;
+  filter?: Filter;
   debounceMs?: number;
   maxTasks?: number;
   createWatcher?: CreateFileWatcher;

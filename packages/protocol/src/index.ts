@@ -14,8 +14,10 @@ export {
   routes,
   type StartRunResponse,
   startRunResponseSchema,
+  THUMBNAIL_PREFIX,
   TOKEN_HEADER,
   targetsQuerySchema,
+  toThumbnailUrl,
 } from "./routes";
 export {
   type PluginCaptureResult,

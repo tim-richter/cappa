@@ -145,6 +145,9 @@ export function ScreenshotComparison({
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      // A focused control, such as a slider, already acted on this key.
+      if (e.defaultPrevented) return;
+
       const target = e.target as HTMLElement;
       if (target.closest("input, textarea, [contenteditable]")) return;
 

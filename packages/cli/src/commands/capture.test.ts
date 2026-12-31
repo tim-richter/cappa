@@ -4,7 +4,7 @@ import type {
   Screenshot,
   ScreenshotTool,
   WatchEvent,
-} from "@cappa/core";
+} from "@cappa/core/internal";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { loggerInstance } = vi.hoisted(() => ({
@@ -52,7 +52,7 @@ vi.mock("@cappa/config", () => ({
 // `runCapture` builds its own engine, so the only seam is the constructor.
 // A plain function (not an arrow) so it can be called with `new`; returning an
 // object from a constructor replaces the instance.
-vi.mock("@cappa/core", () => ({
+vi.mock("@cappa/core/internal", () => ({
   LocalEngine: vi.fn(function LocalEngine() {
     return engineRef.current;
   }),
@@ -445,6 +445,47 @@ describe("runCapture", () => {
 
     expect(engine.startRun).toHaveBeenCalledWith({
       filter: "button--*",
+      clearActual: false,
+    });
+  });
+
+  describe("when no task matches the filter", () => {
+    const unmatched = () =>
+      makeFakeEngine({
+        events: [
+          event("filter:applied", {
+            filter: "typo",
+            plugins: [{ plugin: "pages", before: 3, after: 0 }],
+          }),
+          event("run:complete", { summary: {} as never }),
+        ],
+      });
+
+    it("exits 1 and says so", async () => {
+      const engine = unmatched();
+      engineRef.current = engine;
+
+      await runCapture({ filter: ["typo"] });
+
+      expect(engine.startRun).toHaveBeenCalledWith({
+        filter: "typo",
+        clearActual: false,
+      });
+      expect(loggerInstance.error).toHaveBeenCalledWith(
+        "No task matches --filter typo",
+      );
+      expect(exitSpy).toHaveBeenCalledWith(1);
+    });
+  });
+
+  it("does not mistake an empty filter for a full run", async () => {
+    const engine = makeFakeEngine({});
+    engineRef.current = engine;
+
+    await runCapture({ filter: [""] });
+
+    expect(engine.startRun).toHaveBeenCalledWith({
+      filter: "",
       clearActual: false,
     });
   });
@@ -1067,6 +1108,28 @@ describe("generateFailureReportMessage", () => {
     expect(message).toContain("Task ID: e");
     expect(message).toContain("Error: story threw");
     expect(message).not.toContain("Task ID: a");
+  });
+
+  it("names the screenshots that failed, variants included", () => {
+    const message = generateFailureReportMessage(
+      [
+        {
+          taskId: "button--primary",
+          taskUrl: "",
+          pluginName: "storybook",
+          result: {
+            success: false,
+            filepath: "a.png",
+            failedScreenshots: [
+              { name: "button/primary--dark", status: "changed" },
+            ],
+          },
+        },
+      ],
+      [],
+    );
+
+    expect(message).toContain("Screenshot: button/primary--dark (changed)");
   });
 
   it("lists a single failure as before", () => {

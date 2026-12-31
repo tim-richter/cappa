@@ -1,3 +1,4 @@
+import type { Filter } from "../filter";
 import type {
   RunDetail,
   RunEvent,
@@ -78,7 +79,7 @@ export type WatchEvent =
   | (WatchEventBase & {
       type: "watch:start";
       paths: string[];
-      filter?: string;
+      filter?: Filter;
       debounceMs: number;
     })
   | (WatchEventBase & { type: "watch:change" } & Omit<WatchChange, "at">)
@@ -101,7 +102,7 @@ export type WatchStatus = {
   active: boolean;
   /** Roots being watched, relative to the working directory. */
   paths: string[];
-  filter?: string;
+  filter?: Filter;
   debounceMs: number;
   startedAt?: number;
   /** The most recent settled batch of changes, when there has been one. */
@@ -115,8 +116,8 @@ export type StartWatchRequest = {
    * @default ["."]
    */
   paths?: string[];
-  /** Glob every watch-triggered run is restricted to (`path.matchesGlob`). */
-  filter?: string;
+  /** Patterns every watch-triggered run is restricted to (`matchFilter`). */
+  filter?: Filter;
   /**
    * How long changes must settle before a run starts.
    * @default 300

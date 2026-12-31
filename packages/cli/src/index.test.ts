@@ -5,7 +5,7 @@ import type {
   RunDetail,
   RunEvent,
   Screenshot,
-} from "@cappa/core";
+} from "@cappa/core/internal";
 import {
   afterEach,
   beforeAll,
@@ -58,8 +58,8 @@ const localEngineInstances: Array<{
   close: ReturnType<typeof vi.fn>;
 }> = [];
 
-vi.mock("@cappa/core", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@cappa/core")>();
+vi.mock("@cappa/core/internal", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@cappa/core/internal")>();
 
   type EngineOptions = {
     outputDir: string;
@@ -133,9 +133,7 @@ vi.mock("@cappa/core", async (importOriginal) => {
               const matches = await imagesMatchMock(
                 path.resolve(root, screenshot.actualPath),
                 path.resolve(root, screenshot.expectedPath),
-                diff.type === "gmsd"
-                  ? { threshold: diff.threshold }
-                  : (diff as DiffConfig),
+                diff.type === "gmsd" ? {} : (diff as DiffConfig),
               );
 
               if (!matches) {
@@ -1460,9 +1458,11 @@ describe("cappa CLI", () => {
 
     await run();
 
-    expect(loggerInstance.warn).toHaveBeenCalledWith(
-      "No screenshots matched the provided filter(s)",
+    expect(loggerInstance.error).toHaveBeenCalledWith(
+      "No screenshot matches --filter bar",
     );
+    expect(process.exitCode).toBe(1);
+    process.exitCode = undefined;
     expect(loggerInstance.success).not.toHaveBeenCalledWith(
       expect.stringContaining("approved"),
     );
