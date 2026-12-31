@@ -191,7 +191,7 @@ cappa serve --read-only                      # serve a report; refuse captures
 | `--port <port>` | Port to listen on. Defaults to `review.port`; the next free port if it is taken. |
 | `--strict-port` | Exit with an error if the port is taken instead of moving to the next one. |
 | `--host <host>` | Host to bind. A non-loopback host **requires** a token. |
-| `--token <token>` | Access token required on every `/api/*` request. Falls back to `CAPPA_TOKEN`. |
+| `--token <token>` | Access token required on every `/api/*` request and screenshot image. Falls back to `CAPPA_TOKEN`. |
 | `--read-only` | Refuse capture, approval and every other mutation. |
 | `--no-ui` | Serve the API only; skip the review UI's static files. |
 

@@ -4,6 +4,9 @@
   "description": "Loads and resolves cappa.config.ts",
   "type": "module",
   "license": "MIT",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "author": "Tim Richter",
   "repository": {
     "type": "git",
