@@ -1168,6 +1168,30 @@ class ScreenshotTool {
   }
 
   /**
+   * Fail when two of a capture's screenshots would be saved as the same file,
+   * where the last one would silently win. Case is ignored, as macOS and
+   * Windows do. Skipped variants write nothing, so they cannot clash.
+   */
+  private assertDistinctFilenames(
+    filename: string,
+    variants: readonly ScreenshotVariant[],
+  ) {
+    const seen = new Map([[filename.toLowerCase(), "The screenshot itself"]]);
+
+    for (const variant of variants) {
+      if (variant.options?.skip) continue;
+      const variantFilename = this.getVariantFilename(filename, variant);
+      const other = seen.get(variantFilename.toLowerCase());
+      if (other) {
+        throw new Error(
+          `${other} and "${variant.id}" would both be saved as ${variantFilename}. Give each variant its own \`id\` or \`filename\`.`,
+        );
+      }
+      seen.set(variantFilename.toLowerCase(), `"${variant.id}"`);
+    }
+  }
+
+  /**
    * Captures a single screenshot with the given options
    */
   private async captureSingleScreenshot(
@@ -1266,6 +1290,8 @@ class ScreenshotTool {
         })),
       };
     }
+
+    this.assertDistinctFilenames(filename, variants);
 
     // Capture base screenshot
     const baseCaptureResult = await this.captureSingleScreenshot(
@@ -1379,6 +1405,10 @@ class ScreenshotTool {
       throw new Error("Browser not initialized");
     }
 
+    if (!baseOptions.skip) {
+      this.assertDistinctFilenames(baseFilename, variants);
+    }
+
     const baseResult: ScreenshotCaptureDetails = { filename: baseFilename };
     const variantResults: ScreenshotVariantCaptureDetails[] = [];
 
@@ -1483,10 +1513,11 @@ class ScreenshotTool {
   }
 
   /**
-   * Gets the exponential backoff delay
+   * How long to wait before attempt `i`: the configured `delay`, plus an
+   * exponential backoff from the second attempt on.
    */
   getIncBackoffDelay(i: number, delay: number): number {
-    return i > 0 ? 500 * 2 ** (i - 1) + (delay || 0) : 0;
+    return (i > 0 ? 500 * 2 ** (i - 1) : 0) + (delay || 0);
   }
 
   /**

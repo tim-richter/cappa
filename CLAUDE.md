@@ -85,6 +85,10 @@ Two-phase Storybook plugin:
 1. **discover** — queries the Storybook API to list all stories
 2. **execute** — navigates to each story URL and calls `ScreenshotTool.captureWithVariants`
 
+A story is always loaded at the viewport it is captured at (its own `viewport` costs a reload), never
+at what the pooled page had before. `discover` names every story (`filenames.ts`): title and name, or
+the story id where that would clash or be empty.
+
 Every navigation, variants included, goes through the same `settle` (network idle / selector from `wait`, visual idle, play function). Elements with `data-cappa-mask` are masked by core for every plugin.
 
 Also exports a Storybook addon entry (`./browser`) for in-browser usage. The `./preview` export is the addon's preview annotations (the decorator) as named exports, plus a default `cappa()` CSF Next addon (`definePreviewAddon`, types `parameters.cappa`) — with `definePreview`, Storybook ignores preset `previewAnnotations`, so users must list `cappa()` there. Storybook 11 also needs `./preview` to resolve the addon when `main.ts` passes a package directory (`getAbsolutePath()`). Built with tsdown; peer dep `storybook ^9 || ^10 || ^11`.
@@ -182,6 +186,10 @@ capture, and `listUncapturedBaselines` returns those (fresh checkout, filtered r
 Whether a task passed is decided in core too: `ScreenshotTool` reports each capture's comparison to
 `CaptureRunner`, and `withCaptureOutcome` overrides the plugin's `success`/`isNew` with it, variants
 included (`result.failedScreenshots`).
+
+No screenshot may overwrite another. `CaptureRunner` fails a task that captured a file another task of
+the run already did, `ScreenshotTool` refuses variants that resolve to the same file, and
+`@cappa/plugin-pages` rejects such pages in `discover`. All compare names case-insensitively.
 
 The manifest exists because a screenshot's name is a filename a plugin chose and a task id
 is that plugin's own address for it — `@cappa/plugin-storybook` writes

@@ -114,6 +114,14 @@ export const withCaptureOutcome = (
   } satisfies PluginCaptureResult;
 };
 
+/** Fail a task with `error`, unless it already failed with one of its own. */
+export const withTaskError = (result: unknown, error: string): unknown => {
+  const typed = isObject(result) ? (result as PluginCaptureResult) : {};
+  return typed.error != null
+    ? result
+    : ({ ...typed, success: false, error } satisfies PluginCaptureResult);
+};
+
 /** Restrict `tasks` to those whose id matches the glob `filter`. */
 export function filterTasks(tasks: PluginTask[], filter: string): PluginTask[] {
   return tasks.filter((task) => path.matchesGlob(task.id, filter));

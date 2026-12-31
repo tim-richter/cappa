@@ -231,6 +231,21 @@ Keep in mind that the dev server of storybook might introduce delays in the stor
 therefore recommended to build storybook before running cappa capture in CI, and then run cappa on
 the resulting static files — see [build, then serve](/configuration#build-then-serve).
 
+## How screenshots are named
+
+A story is saved under its title and name, reduced to lower-case ASCII letters and digits:
+`Forms/Input` with the story `With Icon` becomes `forms/input/withicon.png`.
+
+When that is not enough to tell stories apart, the file is named after the story id instead, in the
+same folder:
+
+- Several stories come out the same, like `With Icon` and `WithIcon`. All of them are named by id,
+  e.g. `forms/input/forms-input--with-icon.png`.
+- The name, or a part of the title, has no ASCII letter or digit, like `日本語`.
+
+Adding a story that clashes with an existing one therefore renames the existing one's screenshot too,
+and both have to be approved.
+
 ## Watch mode
 
 `cappa capture --watch` — and the review UI's watch toggle — re-capture on file change,
@@ -315,7 +330,7 @@ them (see [Wire up the Storybook addon](#wire-up-the-storybook-addon) for what C
 | `scale` | `'css'` or `'device'` pixels. See [`screenshot.scale`](/configuration#screenshotscale). | Global `screenshot.scale` |
 | `mask` | Array of selectors to blur or hide in the screenshot, on top of elements with a [`data-cappa-mask`](#masking-from-the-markup) attribute. | `[]` |
 | `omitBackground` | Capture the page with a transparent background. | `false` |
-| `viewport` | Override the viewport size for the story. | Plugin `defaultViewport`, then global `screenshot.viewport` |
+| `viewport` | Override the viewport size for the story. The story is loaded a second time at that size, so components that measure on mount see it. | Plugin `defaultViewport`, then global `screenshot.viewport` |
 | `args` | Storybook args to render the story with, merged over `storybook.args` from `cappa.config.ts`. | `{}` |
 | `globals` | Storybook globals to render the story with, merged over `storybook.globals` from `cappa.config.ts`. | `{}` |
 | `variants` | Additional screenshots to capture with overrides. | `[]` |
@@ -467,7 +482,8 @@ The `id` is used to identify the variant, and the `label` is used to display the
 The `options` are mostly the same as the options for the story, but they are applied to the variant.
 
 The `filename` is the name of the file that will be created for the variant. If not provided, it will be
-generated from the story name and the variant id.
+generated from the story name and the variant id. A story fails when two of its screenshots would be
+saved as the same file.
 
 A `filename` is always relative to the screenshot directory: leading slashes, `.`, `..` and Windows
 drive prefixes are stripped before the screenshot is written, so a variant can never write outside of

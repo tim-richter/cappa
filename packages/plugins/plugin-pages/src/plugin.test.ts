@@ -93,6 +93,29 @@ describe("cappaPluginPages", () => {
       });
     });
 
+    it.each([
+      [
+        "a query string",
+        [{ url: "https://a.com/x?t=1" }, { url: "https://a.com/x?t=2" }],
+        "a-com/x.png",
+      ],
+      [
+        "case",
+        [
+          { url: "https://a.com", name: "Home" },
+          { url: "https://b.com", name: "home" },
+        ],
+        "home.png",
+      ],
+    ])(
+      "rejects pages whose names only differ in %s",
+      async (_, pages, file) => {
+        await expect(
+          cappaPluginPages({ pages }).discover({} as any),
+        ).rejects.toThrow(`would both be saved as ${file}`);
+      },
+    );
+
     it("derives task IDs from URLs when no name provided", async () => {
       const plugin = cappaPluginPages({
         pages: [{ url: "https://example.com/pricing" }],

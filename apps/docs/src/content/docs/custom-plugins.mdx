@@ -8,9 +8,9 @@ notifications. Start by creating a function that returns an object conforming to
 `@cappa/core`.
 
 ```ts
-import type { CappaPlugin } from '@cappa/core';
+import type { Plugin } from '@cappa/core';
 
-export function myPlugin(): CappaPlugin {
+export const myPlugin: Plugin = () => {
   return {
     name: 'my-plugin',
     description: 'My plugin description',
@@ -22,7 +22,7 @@ export function myPlugin(): CappaPlugin {
     discover: async () => {
       return [
         {
-          name: 'my-page',
+          id: 'my-page',
           url: 'https://example.com',
         },
       ];
@@ -44,12 +44,15 @@ export function myPlugin(): CappaPlugin {
      * This is called once per task
      */
     execute: async (task, page, screenshotTool) => {
-      await screenshotTool.capture(page, 'my-page', {
+      await page.goto(task.url);
+
+      // The filename needs the `.png` extension, and must be the task's own:
+      // a task that overwrites another one's screenshot fails.
+      await screenshotTool.capture(page, `${task.id}.png`, {
         fullPage: true,
         viewport: { width: 1024, height: 768 },
       }, {
         saveDiffImage: true,
-        diffImageFilename: 'my-page-diff.png',
       });
     }
   };

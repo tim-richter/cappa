@@ -189,9 +189,9 @@ describe("ScreenshotTool getIncBackoffDelay", () => {
     expect(tool.getIncBackoffDelay(2, 100)).toBe(1100);
   });
 
-  it("does not add the configured delay to the initial attempt", () => {
+  it("waits the configured delay before the initial attempt too", () => {
     const tool = new ScreenshotTool({ outputDir: "/tmp" });
-    expect(tool.getIncBackoffDelay(0, 300)).toBe(0);
+    expect(tool.getIncBackoffDelay(0, 300)).toBe(300);
   });
 });
 

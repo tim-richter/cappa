@@ -211,9 +211,14 @@ set is more than you want per save.
 ## How screenshots are named
 
 For each page, the plugin builds a filename from the `name` you provide. If
-`name` is omitted, a filename is derived from the URL instead (e.g.
-`https-example-com-pricing.png`). Cappa uses this filename for the actual,
+`name` is omitted, a filename is derived from the host and path of the URL
+instead (e.g. `example-com/pricing.png`). Cappa uses this filename for the actual,
 expected, and diff images and exposes it in the CLI output and review UI.
+
+Two pages cannot share a filename. The port, query string and hash of a URL are not
+part of it, so pages that only differ there each need a `name`; the capture stops with
+an error naming both pages otherwise. Upper and lower case count as the same, because
+they are the same file on macOS and Windows.
 
 This makes it easier to scan screenshots in the UI and to correlate them back
 to your configuration when diff failures occur.

@@ -571,6 +571,61 @@ describe("console logging configuration", () => {
     }
   });
 
+  it("loads a story at the default viewport, not the previous story's", async () => {
+    const page = createPage();
+    const order: string[] = [];
+    page.setViewportSize = vi.fn(async (size?: { width: number }) => {
+      order.push(`viewport ${size?.width}`);
+    });
+    const { page: used } = await executeWith({}, {}, page);
+
+    expect(order).toEqual(["viewport 1024"]);
+    expect(
+      page.setViewportSize.mock.invocationCallOrder[0] as number,
+    ).toBeLessThan(used.goto.mock.invocationCallOrder[0] as number);
+    expect(used.goto).toHaveBeenCalledTimes(1);
+  });
+
+  it("loads a story with its own viewport again at that viewport", async () => {
+    const { page } = await executeWith(
+      {},
+      { viewport: { width: 375, height: 667 } },
+    );
+
+    expect(page.goto).toHaveBeenCalledTimes(2);
+    expect(page.setViewportSize).toHaveBeenLastCalledWith({
+      width: 375,
+      height: 667,
+    });
+    expect(
+      page.setViewportSize.mock.invocationCallOrder[1] as number,
+    ).toBeLessThan(page.goto.mock.invocationCallOrder[1] as number);
+  });
+
+  it("saves a story under the filename discovery gave it", async () => {
+    const plugin = cappaPluginStorybook({
+      storybookUrl: "http://localhost:6006",
+      includeStories: ({ name }) => name === "With Icon",
+    });
+    vi.mocked(global.fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        entries: {
+          a: { ...story, id: "button--with-icon", name: "With Icon" },
+          b: { ...story, id: "button--icon", name: "WithIcon" },
+        },
+      }),
+    } as any);
+
+    const tasks = await plugin.discover({ connectionTimeout: 20000 } as any);
+
+    // The clash counts although the other story is not selected, so the name
+    // does not depend on the selection.
+    expect(tasks.map(({ data }) => data.filename)).toEqual([
+      "button/button--with-icon.png",
+    ]);
+  });
+
   it("waits for the play function of a variant, not only the base shot", async () => {
     const page = createPage();
     page.evaluate = vi.fn(async (fn: any) =>
