@@ -209,6 +209,7 @@ export {
   readPixelRatio,
   withPixelRatio,
 } from "./features/png/pixelRatio";
+export { renderThumbnail } from "./features/png/thumbnail";
 export { type Filter, matchFilter } from "./filter";
 export * from "./webServer";
 export {

@@ -43,6 +43,23 @@ describe("Grid", () => {
     expect(hrefs).toContain("/screenshots/2");
   });
 
+  it("loads thumbnails, not the full screenshots", async () => {
+    const { container } = await renderGrid({
+      screenshots: [
+        {
+          id: "1",
+          name: "One",
+          category: "new",
+          actualPath: "/assets/screenshots/actual/one.png?v=1",
+        },
+      ],
+    });
+
+    expect(container.querySelector("img")?.getAttribute("src")).toBe(
+      "/assets/screenshots/thumbnails/actual/one.png?v=1",
+    );
+  });
+
   it("renders a category badge for each screenshot", async () => {
     const { container } = await renderGrid();
     const badges = container.querySelectorAll('[class*="bg-blue"]');
