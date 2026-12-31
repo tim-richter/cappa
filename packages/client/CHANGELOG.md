@@ -1,5 +1,25 @@
 # @cappa/client
 
+## 1.0.0-rc.0
+
+### Major Changes
+
+- b092cd5: **Breaking:** `--filter` works the same in `cappa capture` and `cappa approve`. A pattern that is exactly an id or name selects only that one; otherwise it is a glob if it has glob characters, and part of the id or name if not. Case is ignored. `capture` takes several patterns, and `approve` also matches task ids, so `cappa approve` with the filter of a capture approves what it captured. `approve` no longer matches the path of the image file.
+  
+  Both commands exit 1 when nothing matches, so a typo in a filter does not pass as a green run.
+
+### Minor Changes
+
+- 179c75b: Declare the Node.js version Cappa needs: 22.12 or newer. Older versions already crashed on startup; the CLI now says why.
+
+### Patch Changes
+
+- Updated dependencies [b092cd5]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [179c75b]
+- Updated dependencies [9f3bf0c]
+  - @cappa/protocol@1.0.0-rc.0
+
 ## 0.11.0
 
 ### Patch Changes

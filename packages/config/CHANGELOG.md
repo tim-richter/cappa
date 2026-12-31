@@ -1,5 +1,50 @@
 # @cappa/config
 
+## 1.0.0-rc.0
+
+### Major Changes
+
+- b092cd5: **Breaking:** `@cappa/core` only exports what a config or a custom plugin needs: `defineConfig`, `playwright`, `attachConsoleLogging` and the types. The capture engine, comparison, file system and everything else moved to `@cappa/core/internal`, which can change in any release. `ScreenshotTool` is still exported as a type.
+- 598c53b: **Breaking:** the default `maxScore` of `diff: { type: "gmsd" }` is `0.05` instead of `0.1`. Set `maxScore: 0.1` to keep the old limit.
+- b092cd5: **Breaking:** the `threshold` of `diff: { type: "gmsd" }` is now called `maxScore`, as it limits the score of the whole image and not, like the `threshold` of `"pixel"`, how much a single pixel may differ. The old name fails with an error that says so.
+- b092cd5: **Breaking:** unknown options in `cappa.config.ts` are an error, with a suggestion for typos: `unknown option "diff.treshold", did you mean "threshold"?` They used to be ignored, which left the default in place unnoticed. `retries` and `concurrency` have to be whole numbers of at least 0 and 1.
+- b092cd5: **Breaking:** `retries` is now the number of attempts after the first one, and `0` works: it compares once. It used to be the total number of attempts, and `0` meant the default. The default is now `1`, which makes the same two attempts as before. Lower your own setting by one to keep its behaviour.
+
+### Minor Changes
+
+- d00aeaf: Add `deterministic: true | { time, seed }`: a fixed `Date` (in UTC) and seeded `Math.random()` and `crypto.randomUUID()` on every page load, so relative dates and random placeholders stop failing the diff. Off by default.
+- 179c75b: Declare the Node.js version Cappa needs: 22.12 or newer. Older versions already crashed on startup; the CLI now says why.
+- 598c53b: Capture with several browsers in one run: `browser.instances` takes more than one entry. The first browser keeps the names of its screenshots, so existing baselines stay valid, and the others add their own name, such as `button/primary@firefox.png`. An entry can have its own `provider`, for launch options that only fit one browser.
+
+### Patch Changes
+
+- Updated dependencies [9f3bf0c]
+- Updated dependencies [8f2d60d]
+- Updated dependencies [5e1ae37]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [b092cd5]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [3a234bd]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [29bbecc]
+- Updated dependencies [598c53b]
+- Updated dependencies [b092cd5]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [5e1ae37]
+- Updated dependencies [b2b80cc]
+- Updated dependencies [3a234bd]
+- Updated dependencies [b092cd5]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [179c75b]
+- Updated dependencies [b092cd5]
+- Updated dependencies [598c53b]
+- Updated dependencies [b092cd5]
+- Updated dependencies [d00aeaf]
+- Updated dependencies [9f3bf0c]
+- Updated dependencies [d00aeaf]
+  - @cappa/core@1.0.0-rc.0
+  - @cappa/logger@1.0.0-rc.0
+
 ## 0.5.2
 
 ### Patch Changes
