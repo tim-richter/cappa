@@ -13,6 +13,9 @@
     "dist"
   ],
   "license": "MIT",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "author": "Tim Richter",
   "type": "module",
   "main": "./dist/index.cjs",

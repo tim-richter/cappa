@@ -79,6 +79,7 @@ Config is loaded from `cappa.config.ts` in CWD via **jiti** (supports TypeScript
 Fastify server that:
 - Serves the pre-built `web` UI as static files embedded in the package
 - Exposes REST endpoints consumed by the web UI (screenshot listing, approval, etc.)
+- With a token, requires it on every route but the UI's own static files (`src/auth.ts`). Decided by the matched route, never by the raw URL, which the router decodes. Images are opened by a cookie, as an `<img>` cannot send the header
 
 ### `@cappa/plugin-storybook`
 Two-phase Storybook plugin:
@@ -288,5 +289,7 @@ pnpm release      # builds all + changeset publish
 Published packages: `@cappa/core`, `@cappa/cli`, `@cappa/logger`, `@cappa/server`, `@cappa/protocol`, `@cappa/client`, `@cappa/config`, `@cappa/plugin-storybook`, `@cappa/plugin-pages`
 
 All library packages use dual ESM/CJS output and are validated with `attw --profile node16`. `@cappa/server` is the exception: it ships ESM only, so it has no `attw` script.
+
+Every published package declares `engines.node` (`>=22.12.0`); `bin/cappa.cjs` enforces the CLI's, and CI runs the tests on it. Raise them all together, with the version in `ci.yml` and the quickstart.
 
 Build artifacts go to `dist/`. The `bin/cappa.cjs` file in `@cappa/cli` is the pre-built CLI entry point.

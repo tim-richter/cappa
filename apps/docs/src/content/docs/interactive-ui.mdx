@@ -156,8 +156,8 @@ cappa review --host 0.0.0.0
 ```
 
 Cappa generates one and prints it as part of the URL. Pass your own with `--token <value>`
-if you would rather choose it. Every `/api/*` request needs it — the whole UI, not just the
-capture page.
+if you would rather choose it. Every `/api/*` request and every screenshot image needs it — the
+whole UI, not just the capture page.
 
 The URL is printed with `localhost` as its host even when you bound to `0.0.0.0`, because
 a wildcard is an address to listen on and not one a browser can open. Replace it with the
@@ -169,6 +169,10 @@ bar — and it removes it from the address bar as soon as it has been read, to k
 bookmarks, screenshots and the referer header. A new tab needs the printed URL again: the
 token is not stored beyond the tab it was opened in — open one without the token and the
 UI says so rather than sitting on an empty screen.
+
+Images are requested by the browser itself, which cannot attach the token, so the server also
+sets a cookie that opens the screenshots and nothing else. It lasts until the browser is closed.
+To fetch an image from a script, send the token in the `x-cappa-token` header.
 
 A request can only capture tasks that discovery produced — the UI selects from that list
 and never supplies a URL of its own — so a client cannot point the browser somewhere
@@ -202,4 +206,4 @@ keeps your selection, so retrying is one click rather than a fresh round of sele
 | `--strict-port` | Exit if the port is taken instead of moving to the next free one. |
 | `--host <host>` | Host to bind. Defaults to `127.0.0.1`; anything else requires a token. |
 | `--read-only` | Serve the report without capture, approval or any other mutation. |
-| `--token <token>` | Require this token on every API request. |
+| `--token <token>` | Require this token on every API request and screenshot image. |

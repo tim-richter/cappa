@@ -63,7 +63,7 @@ Both `serve` and `capture --server` read `--token`, falling back to `CAPPA_TOKEN
 environment variable: a token passed as a flag is visible in the process list to anything else on
 the machine.
 
-The token gates every `/api/*` request. A wrong or missing one is reported before any capture
+The token gates every `/api/*` request and the screenshot images. A wrong or missing one is reported before any capture
 starts, not part-way through a run.
 
 ## What a remote run checks first
