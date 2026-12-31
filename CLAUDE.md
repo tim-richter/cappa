@@ -258,7 +258,8 @@ Releases normally run in `release.yml`: merging the "Version Packages" PR it kee
 
 While `.changeset/pre.json` has `"mode": "pre"`, that PR releases the next `-rc.N` under the npm tag `rc`,
 and `latest` stays where it is. To release the stable version, commit the result of
-`pnpm changeset pre exit`. The release PR then collects the changesets of all RCs from `.changeset/pre/`.
+`pnpm changeset pre exit`. The release PR then collects the changesets of all RCs from `.changeset/pre/`. Once it is published, drop `@rc` from the
+install commands in `apps/docs` (quickstart, storybook, pages, upgrading).
 
 ## Conventions
 

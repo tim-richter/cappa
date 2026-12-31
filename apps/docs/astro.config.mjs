@@ -18,6 +18,7 @@ export default defineConfig({
           items: [
             { label: "Introduction", link: "/" },
             { label: "Quickstart", link: "/quickstart" },
+            { label: "Upgrading to 1.0", link: "/upgrading" },
           ],
         },
         {

@@ -1,0 +1,89 @@
+---
+title: Upgrading to 1.0
+description: What to change in a project that uses Cappa 0.x, and which baselines to look at again.
+---
+
+Cappa 1.0 renames a few options, and stops ignoring settings it does not understand. Most projects
+change a line or two in `cappa.config.ts`, then approve some baselines again.
+
+## Before you start
+
+Run `cappa capture` on your current version and approve or fix what it reports, so that everything
+passes. Whatever changes after the upgrade then comes from the upgrade.
+
+## 1. Install the new version
+
+1.0 is a release candidate, published under the `rc` tag. Upgrade all the Cappa packages you use
+together. From now on they share one version:
+
+```bash
+pnpm add -D @cappa/cli@rc @cappa/core@rc @cappa/plugin-storybook@rc
+```
+
+- Cappa needs Node.js 22.12 or newer.
+- `@cappa/core` is a peer dependency of the plugins. Add it if your project does not list it yet.
+
+## 2. Update the config
+
+| Before | Now |
+| --- | --- |
+| `cappaPluginStorybook({ storybookUrl })` | `cappaPluginStorybook({ url })` |
+| `cappaPluginStorybook({ waitForSelector, waitForTimeout })` | `cappaPluginStorybook({ wait: { waitForSelector, waitForTimeout } })`. The old options never had an effect, so you may not need them. |
+| `diff: { type: 'gmsd', threshold }`, also on a story, page or variant | `diff: { type: 'gmsd', maxScore }` |
+| `retries: 3` | `retries: 2` |
+
+`retries` is now the number of attempts after the first one. Lower your value by one to keep its
+behaviour. If you do not set it, nothing changes: the default is still two attempts. `retries: 0` now
+compares once; it used to mean the default.
+
+Cappa stops with an error when it finds one of the renamed options, or an option in `cappa.config.ts`
+it does not know. It cannot do that for `retries`, so check that one yourself.
+
+## 3. Check your scripts
+
+`--filter` now works the same in `cappa capture` and `cappa approve`. A pattern that is exactly the id of a
+task or the name of a screenshot selects only that one. Otherwise it is a glob if it has glob
+characters, and part of the id or name if not.
+
+- **A filter that matches nothing exits with code `1`**, in both commands.
+- **An empty filter selects nothing.** `cappa approve --filter "$NAME"` used to approve everything when
+  `NAME` was empty.
+- `cappa approve --filter` no longer matches the path of the image file, only names and task ids.
+
+Three more changes can turn a green CI run red, or lock out a script:
+
+- **Variants count.** A run now fails when only a variant changed or is new. It used to pass.
+- **Names must be unique.** Two pages, variants or tasks that would be saved as the same file are an
+  error. One used to overwrite the other. Give each page its own `name`.
+- **The access token covers images.** If you use `--token`, scripts that download screenshots from the
+  server have to send it as well, in the `x-cappa-token` header.
+
+If you installed the agent skill, run `cappa agent init` again to update it. It skips files you edited;
+`--force` overwrites them.
+
+## 4. Approve changed baselines
+
+Run `cappa capture`, then go through what changed with `cappa review`. These changes are expected:
+
+| What | Why |
+| --- | --- |
+| Text, on machines that used subpixel rendering | Chromium now starts with switches that make text render the same everywhere. [`hardenRendering: false`](/cappa/configuration#hardenrendering) turns them off. |
+| Stories, pages and variants with their own `viewport` | They load at that size, instead of being resized afterwards. Components that measure on mount now show the right layout. |
+| Other stories that measure on mount | They could load at the viewport of the story captured before them. |
+| Stories without a `viewport`, if you set the plugin's `defaultViewport` | The option had no effect. Remove it to keep your baselines. |
+| Variants of stories with a play function | Cappa now waits for it to finish before each variant too. |
+| Stories with clashing names, such as "With Icon" and "WithIcon", or names without Latin letters or digits | They are now named by their story id, so they show up as new and the old names as deleted. Approving removes the old baselines. |
+
+Differences in anti-aliasing no longer count, unless you set `diff.includeAA: true`. That option did the
+opposite of what it said. If you raised `maxDiffPixels` or `maxDiffPercentage` to get past such
+differences, try lowering them again.
+
+## Custom plugins
+
+- `@cappa/core` exports `defineConfig`, `playwright`, `attachConsoleLogging` and the types. Everything
+  else, such as `compareImages` or `new ScreenshotTool()`, moved to `@cappa/core/internal`, which can
+  change in any release. If you publish a plugin, avoid it.
+- List `@cappa/core` as a peer dependency.
+- Cappa decides from the screenshots whether a task passed, whatever `execute` returns. Return
+  `{ error: 'message' }` to fail a task for a reason of your own. See
+  [Custom plugins](/cappa/custom-plugins).
