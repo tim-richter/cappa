@@ -286,6 +286,7 @@ install commands in `apps/docs` (quickstart, storybook, pages, upgrading).
 
 ### Documentation
 - Update `apps/docs` when making changes or adding features to any public package
+- Links between docs pages include the base: `/cappa/cli#cappa-approve`. The docs build fails on a dead one
 
 ### PR Conventions
 - Title must follow **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, etc.)

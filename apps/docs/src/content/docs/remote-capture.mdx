@@ -4,8 +4,8 @@ description: Run the browser on one machine and the CI job on another with cappa
 ---
 
 Cappa can run the browser on a different machine from the job that asks for the screenshots. One
-machine runs [`cappa serve`](/cli#cappa-serve); the other runs
-[`cappa capture --server`](/cli#capturing-against-a-remote-host) and gets the same live output,
+machine runs [`cappa serve`](/cappa/cli#cappa-serve); the other runs
+[`cappa capture --server`](/cappa/cli#capturing-against-a-remote-host) and gets the same live output,
 the same failure report and the same exit code it would get locally.
 
 This is useful when the machine that renders is not the machine that builds — a CI runner without
@@ -49,8 +49,8 @@ Local capture settings do not apply.
 
 In practice this means the host needs a checkout of the project — the same one you would run
 `cappa capture` in — and the screenshots live there. The browser is the host's too: a
-[`playwright({ container })`](/configuration#running-the-browser-in-a-container) starts on the
-host, and a [`container.build`](/configuration#custom-images) image is built there, with its
+[`playwright({ container })`](/cappa/configuration#running-the-browser-in-a-container) starts on the
+host, and a [`container.build`](/cappa/configuration#custom-images) image is built there, with its
 Dockerfile path resolved against the host's working directory.
 
 ## Access tokens
@@ -119,7 +119,7 @@ local filesystem.
 
 ### Diff regions are best effort
 
-The [change report](/cli#change-report)'s diff statistics — percentage and pixel count — are part
+The [change report](/cappa/cli#change-report)'s diff statistics — percentage and pixel count — are part
 of the wire contract and always render.
 
 The structured *interpretation* is not. Its shape belongs to the diff engine, and pinning it in a
