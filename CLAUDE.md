@@ -83,6 +83,7 @@ Config is loaded from `cappa.config.ts` in CWD via **jiti** (supports TypeScript
 Fastify server that:
 - Serves the pre-built `web` UI as static files embedded in the package
 - Exposes REST endpoints consumed by the web UI (screenshot listing, approval, etc.)
+- Serves the images of `outputDir` (no dotfiles) and WebP thumbnails of them for the grid (`src/images.ts`). A capture or approval rewrites an image in place, so the API returns every image URL with the file's version (`?v=`); only a request for the current version may be cached
 - With a token, requires it on every route but the UI's own static files (`src/auth.ts`). Decided by the matched route, never by the raw URL, which the router decodes. Images are opened by a cookie, as an `<img>` cannot send the header
 
 ### `@cappa/plugin-storybook`

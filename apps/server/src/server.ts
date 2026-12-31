@@ -10,6 +10,7 @@ import compress from "@fastify/compress";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import { requireToken } from "./auth";
+import { setCacheHeaders, thumbnailsPlugin } from "./images";
 import { runsPlugin } from "./runs";
 import { screenshotsPlugin } from "./screenshots";
 import { isLoopbackHost, resolveFromHere } from "./util";
@@ -105,14 +106,16 @@ export async function createServer(opts: StartServerOptions) {
 
   await app.register(screenshotsPlugin, { prefix: "/api/screenshots" });
 
+  await app.register(thumbnailsPlugin);
+
   if (fs.existsSync(opts.outputDir)) {
     app.register(fastifyStatic, {
       root: path.resolve(opts.outputDir),
       prefix: ASSET_PREFIX,
-      // security: disable dotfiles and traversal
       decorateReply: false,
-      serveDotFiles: false,
-      maxAge: 0,
+      // Cappa's own bookkeeping, not images: the manifest, the agent's report.
+      dotfiles: "ignore",
+      setHeaders: (reply, _path, stat) => setCacheHeaders(reply, stat),
     });
   }
 

@@ -1,4 +1,8 @@
-import type { Screenshot, ScreenshotCategory } from "@cappa/protocol";
+import {
+  type Screenshot,
+  type ScreenshotCategory,
+  toThumbnailUrl,
+} from "@cappa/protocol";
 import { Card } from "@ui/components/card";
 import { Checkbox } from "@ui/components/checkbox";
 import { cn } from "@ui/lib/utils";
@@ -76,9 +80,12 @@ export const Grid: FC<ScreenshotGridProps> = ({
             >
               <div className="relative aspect-4/3 overflow-hidden rounded-t-lg">
                 <img
-                  src={findPreviewScreenshot(screenshot) || "/placeholder.svg"}
+                  src={toThumbnailUrl(
+                    findPreviewScreenshot(screenshot) || "/placeholder.svg",
+                  )}
                   alt={screenshot.name}
                   loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
                 />
 
