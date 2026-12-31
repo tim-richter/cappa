@@ -1,4 +1,4 @@
-import { listUncapturedBaselines } from "@cappa/core";
+import { listUncapturedBaselines } from "@cappa/core/internal";
 import { getLogger } from "@cappa/logger";
 
 const SHOWN = 3;

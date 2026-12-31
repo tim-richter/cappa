@@ -20,7 +20,7 @@ and in your repo.
 ## Installation
 
 ```bash
-npm install -D @cappa/cli @cappa/plugin-storybook
+npm install -D @cappa/cli @cappa/core @cappa/plugin-storybook
 ```
 
 ## Setup

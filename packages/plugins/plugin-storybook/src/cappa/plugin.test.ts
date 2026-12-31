@@ -388,10 +388,14 @@ describe("cappaPluginStorybook - includeStories / excludeStories predicates", ()
 });
 
 describe("renamed options", () => {
-  it("names the new option at once", () => {
-    expect(() =>
-      cappaPluginStorybook({ storybookUrl: "http://localhost:6006" } as never),
-    ).toThrow("`storybookUrl` option is now called `url`");
+  it.each([
+    ["storybookUrl", "url"],
+    ["waitForSelector", "wait.waitForSelector"],
+    ["waitForTimeout", "wait.waitForTimeout"],
+  ])("names what replaces %s at once", (before, now) => {
+    expect(() => cappaPluginStorybook({ [before]: "x" } as never)).toThrow(
+      `\`${before}\` option is now called \`${now}\``,
+    );
   });
 });
 
@@ -662,7 +666,7 @@ describe("console logging configuration", () => {
 
   it("layers wait options: plugin, then story, then variant", async () => {
     const { page, extras } = await executeWith(
-      { waitForTimeout: 5, wait: { waitForNetworkIdle: true } },
+      { wait: { waitForTimeout: 5, waitForNetworkIdle: true } },
       {
         wait: { waitForSelector: "[data-loaded]" },
         variants: [
@@ -800,7 +804,7 @@ describe("console logging configuration", () => {
     const page = createPage() as any;
     page.goto = vi.fn(async () => {
       await page.exposeFunction.mock.calls[0][1](story.id, {
-        diff: { type: "gmsd", threshold: 0.2, downsample: 1 },
+        diff: { type: "gmsd", maxScore: 0.2, downsample: 1 },
         variants: [
           {
             id: "mobile",
@@ -825,7 +829,7 @@ describe("console logging configuration", () => {
 
     expect(captureExtras.diff).toEqual({
       type: "gmsd",
-      threshold: 0.2,
+      maxScore: 0.2,
       downsample: 1,
     });
     expect(captureExtras.variants?.mobile?.diff).toEqual({

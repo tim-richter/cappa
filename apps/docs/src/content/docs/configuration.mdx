@@ -237,8 +237,13 @@ Measures gradient similarity, not just pixel differences. Closer to human percep
 - **type**: `"pixel" | "gmsd"`
 - **default**: `"pixel"`
 
-Selects which algorithm is used when comparing screenshots.
+Selects which algorithm is used when comparing screenshots. `"pixel"` counts the pixels that differ.
+`"gmsd"` scores how much the structure of the whole image differs, which forgives small shifts in
+rendering but can miss a small change on a large screenshot.
 
+### Pixel-only options
+
+The following options apply when `diff.type` is `"pixel"`.
 
 ### diff.threshold
 
@@ -247,10 +252,6 @@ Selects which algorithm is used when comparing screenshots.
 - **range**: `0-1`
 
 This affects how similar a pixel needs to be to the reference image to be considered the same.
-
-### Pixel-only options
-
-The following options apply when `diff.type` is `"pixel"`.
 
 ### diff.includeAA
 
@@ -290,6 +291,32 @@ so it is affected by the size of the images. A 100px image with a 10% difference
 but a 1000px image with a 10% difference is 100 pixels different. On very large full page screenshots
 this can mean that small changes still slip through. Cropping to content with
 [`screenshot.crop`](#screenshotcrop) keeps the percentage about the content rather than the canvas.
+
+### GMSD-only options
+
+The following options apply when `diff.type` is `"gmsd"`.
+
+### diff.maxScore
+
+- **type**: `number`
+- **default**: `0.1`
+
+The highest score that still passes. `0` means no difference, and the score goes up the more the image as
+a whole differs, rarely above `0.35`. Lower is stricter.
+
+### diff.downsample
+
+- **type**: `0 | 1`
+- **default**: `0`
+
+`1` halves the images before scoring them, `0` compares them at full resolution.
+
+### diff.c
+
+- **type**: `number`
+- **default**: `170`
+
+The stability constant of the algorithm. The default suits screenshots; there is rarely a reason to change it.
 
 #### Screenshots that changed size
 

@@ -133,10 +133,6 @@ export interface StorybookPluginOptions {
    * variant can override them with its own `wait` parameter.
    */
   wait?: StoryWaitOptions;
-  /** @deprecated Use `wait.waitForSelector`. */
-  waitForSelector?: string;
-  /** @deprecated Use `wait.waitForTimeout`. */
-  waitForTimeout?: number;
   storybook?: StorybookRenderOptions;
   /**
    * Crop every story's screenshot to the content it renders instead of the
@@ -158,15 +154,12 @@ export interface StorybookPluginOptions {
   watchPaths?: string[];
 }
 
-/** The plugin-level `wait`, over the flat options it replaces. */
-function pluginWait(options?: StorybookPluginOptions): StoryWaitOptions {
-  const { wait, waitForSelector, waitForTimeout } = options ?? {};
-  return {
-    ...(waitForSelector !== undefined ? { waitForSelector } : {}),
-    ...(waitForTimeout !== undefined ? { waitForTimeout } : {}),
-    ...wait,
-  };
-}
+/** Options that have moved, and what they are called now. */
+const RENAMED_OPTIONS = {
+  storybookUrl: "url",
+  waitForSelector: "wait.waitForSelector",
+  waitForTimeout: "wait.waitForTimeout",
+};
 
 /** Whether an options object was given and actually carries something. */
 function hasEntries(value?: Record<string, unknown>) {
@@ -195,10 +188,12 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
   options,
 ) => {
   // Thrown while the config loads, not once a capture has started.
-  if (options && "storybookUrl" in options) {
-    throw new Error(
-      "cappaPluginStorybook: the `storybookUrl` option is now called `url`.",
-    );
+  for (const [before, now] of Object.entries(RENAMED_OPTIONS)) {
+    if (options && before in options) {
+      throw new Error(
+        `cappaPluginStorybook: the \`${before}\` option is now called \`${now}\`.`,
+      );
+    }
   }
 
   // One warning per run: a missing addon affects every story the same way.
@@ -454,7 +449,7 @@ export const cappaPluginStorybook: Plugin<StorybookPluginOptions> = (
         }
 
         const storyWait: StoryWaitOptions = {
-          ...pluginWait(options),
+          ...options?.wait,
           ...storyParameters?.wait,
         };
         // Every navigation renders the story — and runs its play function —

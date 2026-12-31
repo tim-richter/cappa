@@ -18,7 +18,7 @@ describe("validateConfig", () => {
   it("accepts every option there is", () => {
     const config: Required<UserConfig> = {
       outputDir: "shots",
-      diff: { type: "gmsd", threshold: 0.1, downsample: 0, c: 170 },
+      diff: { type: "gmsd", maxScore: 0.1, downsample: 0, c: 170 },
       retries: 0,
       concurrency: 1,
       logConsoleEvents: "warn",
@@ -46,6 +46,12 @@ describe("validateConfig", () => {
     expect(
       problems({ screenshot: { crop: true }, deterministic: false }),
     ).toEqual([]);
+  });
+
+  it("says what the threshold of gmsd is called now", () => {
+    expect(problems({ diff: { type: "gmsd", threshold: 0.1 } })).toEqual([
+      '"diff.threshold" only applies to type "pixel"; for "gmsd" it is now called "diff.maxScore"',
+    ]);
   });
 
   it("reports every unknown option at once, wherever it is", () => {

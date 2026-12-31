@@ -8,7 +8,7 @@ import {
   resolveDeterministic,
   resolveWebServerConfig,
   type UserConfig,
-} from "@cappa/core";
+} from "@cappa/core/internal";
 import { getLogger } from "@cappa/logger";
 import { getPlugins, isPromise } from "./getPlugins";
 import type { ConfigResult } from "./loadConfig";
@@ -103,7 +103,7 @@ export async function getConfig(
 
     return {
       type: "gmsd",
-      threshold: userConfig.diff.threshold ?? 0.1,
+      maxScore: userConfig.diff.maxScore ?? 0.1,
       downsample: userConfig.diff.downsample ?? 0,
       c: userConfig.diff.c ?? 170,
     };

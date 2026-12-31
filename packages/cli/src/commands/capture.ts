@@ -9,8 +9,8 @@ import type {
   SerializedError,
   TaskFailure,
   WatchEvent,
-} from "@cappa/core";
-import { LocalEngine } from "@cappa/core";
+} from "@cappa/core/internal";
+import { LocalEngine } from "@cappa/core/internal";
 import { getLogger } from "@cappa/logger";
 import chalk from "chalk";
 import type { Command } from "commander";

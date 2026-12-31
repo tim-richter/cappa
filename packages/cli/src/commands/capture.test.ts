@@ -4,7 +4,7 @@ import type {
   Screenshot,
   ScreenshotTool,
   WatchEvent,
-} from "@cappa/core";
+} from "@cappa/core/internal";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { loggerInstance } = vi.hoisted(() => ({
@@ -52,7 +52,7 @@ vi.mock("@cappa/config", () => ({
 // `runCapture` builds its own engine, so the only seam is the constructor.
 // A plain function (not an arrow) so it can be called with `new`; returning an
 // object from a constructor replaces the instance.
-vi.mock("@cappa/core", () => ({
+vi.mock("@cappa/core/internal", () => ({
   LocalEngine: vi.fn(function LocalEngine() {
     return engineRef.current;
   }),

@@ -25,6 +25,10 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
     },
+    "./internal": {
+      "import": "./dist/internal.mjs",
+      "require": "./dist/internal.cjs"
+    },
     "./playwright": {
       "import": "./dist/playwright.mjs",
       "require": "./dist/playwright.cjs"

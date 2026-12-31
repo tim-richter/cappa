@@ -1,4 +1,4 @@
-import type { WatchEvent } from "@cappa/core";
+import type { WatchEvent } from "@cappa/core/internal";
 import { afterEach, describe, expect, it } from "vitest";
 import { createServer } from "../src/server";
 import { createFakeEngine, type FakeEngine } from "./fakeEngine";

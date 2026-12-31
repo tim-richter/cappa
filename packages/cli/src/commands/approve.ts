@@ -4,7 +4,7 @@ import {
   collectScreenshots,
   matchFilter,
   ScreenshotFileSystem,
-} from "@cappa/core";
+} from "@cappa/core/internal";
 import { getLogger } from "@cappa/logger";
 import { warnAboutUncaptured } from "../utils/uncaptured";
 

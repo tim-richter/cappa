@@ -1,5 +1,5 @@
 import { getConfig } from "@cappa/config";
-import { collectScreenshots } from "@cappa/core";
+import { collectScreenshots } from "@cappa/core/internal";
 import { getLogger } from "@cappa/logger";
 import chalk from "chalk";
 

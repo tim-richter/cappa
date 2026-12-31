@@ -334,7 +334,7 @@ them (see [Wire up the Storybook addon](#wire-up-the-storybook-addon) for what C
 | `args` | Storybook args to render the story with, merged over `storybook.args` from `cappa.config.ts`. | `{}` |
 | `globals` | Storybook globals to render the story with, merged over `storybook.globals` from `cappa.config.ts`. | `{}` |
 | `variants` | Additional screenshots to capture with overrides. | `[]` |
-| `diff` | Override the global diff configuration for this story. Supports both `{ type: "pixel", ... }` and `{ type: "gmsd", ... }`. | Inherits global `diff` from `cappa.config.ts` |
+| `diff` | Override the global diff configuration for this story. Supports both `{ type: "pixel", ... }` and `{ type: "gmsd", ... }`. A different `type` than the config starts from that type's defaults. | Inherits global `diff` from `cappa.config.ts` |
 
 <Tabs syncKey="csf">
   <TabItem label="CSF 3">
@@ -348,7 +348,7 @@ export const Primary = {
       diff: {
         // Switch this story to gmsd
         type: "gmsd",
-        threshold: 0.2,
+        maxScore: 0.2,
         downsample: 1,
       },
       variants: [
@@ -388,7 +388,7 @@ export const Primary = meta.story({
       diff: {
         // Switch this story to gmsd
         type: "gmsd",
-        threshold: 0.2,
+        maxScore: 0.2,
         downsample: 1,
       },
       variants: [

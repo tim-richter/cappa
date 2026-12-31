@@ -1,4 +1,4 @@
-import type { ChangeRegion, DiffMetadata } from "@cappa/core";
+import type { ChangeRegion, DiffMetadata } from "@cappa/core/internal";
 
 const region = (
   changeType: string,

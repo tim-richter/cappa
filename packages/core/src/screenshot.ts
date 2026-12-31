@@ -94,9 +94,13 @@ const defaultPixelDiffConfig: DiffOptionsPixel = {
   maxDiffPercentage: 0,
 };
 
+/** Ignoring it would compare against the default without saying so. */
+const GMSD_THRESHOLD_RENAMED =
+  'diff.threshold only applies to type "pixel". For "gmsd", the limit is now called maxScore.';
+
 const defaultGMSDDiffConfig: DiffOptionsGMSD = {
   type: "gmsd",
-  threshold: 0.1,
+  maxScore: 0.1,
   downsample: 0,
   c: 170,
 };
@@ -407,18 +411,19 @@ class ScreenshotTool {
       return base;
     }
 
-    if (override.type === "gmsd" || base.type === "gmsd") {
-      const gmsdBase: DiffOptionsGMSD =
-        base.type === "gmsd" ? base : defaultGMSDDiffConfig;
+    // The other algorithm's settings mean nothing to this one, so switching
+    // starts from its defaults.
+    const type = override.type ?? base.type;
+    const merged =
+      type === base.type
+        ? { ...base, ...override, type }
+        : this.resolveDiffOptions({ ...override, type } as DiffOptions);
 
-      return { ...gmsdBase, ...override, type: "gmsd" };
+    if (type === "gmsd" && (merged as DiffConfig).threshold !== undefined) {
+      throw new Error(GMSD_THRESHOLD_RENAMED);
     }
 
-    return {
-      ...(base as DiffOptionsPixel),
-      ...(override as DiffOptionsPixel),
-      type: "pixel",
-    };
+    return merged as DiffOptions;
   }
 
   /**

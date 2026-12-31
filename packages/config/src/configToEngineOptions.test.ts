@@ -1,5 +1,5 @@
 import path from "node:path";
-import { playwright, resolveBrowserConfig } from "@cappa/core";
+import { playwright, resolveBrowserConfig } from "@cappa/core/internal";
 import { describe, expect, it } from "vitest";
 import { configToEngineOptions } from "./configToEngineOptions";
 import type { ResolvedUserConfig } from "./getConfig";
@@ -48,7 +48,7 @@ describe("configToEngineOptions", () => {
   });
 
   it("passes the capture settings through unchanged", () => {
-    const diff = { type: "gmsd", threshold: 0.4 } as const;
+    const diff = { type: "gmsd", maxScore: 0.4 } as const;
     const options = configToEngineOptions(
       config({
         diff,

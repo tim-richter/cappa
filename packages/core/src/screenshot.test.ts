@@ -13,11 +13,13 @@ import {
   it,
   vi,
 } from "vitest";
+import * as gmsdCompare from "./compare/gmsd";
 import * as pixelCompare from "./compare/pixel";
 import { ensurePlaywrightContainer } from "./container";
 import { readEnvironment, withEnvironment } from "./features/png/environment";
 import { playwright, RENDER_HARDENING_ARGS } from "./playwright";
 import ScreenshotTool, { describeConnectError } from "./screenshot";
+import type { DiffOptions } from "./types";
 
 vi.mock("./compare/pixel", () => ({
   compareImages: vi.fn(),
@@ -307,6 +309,69 @@ describe("ScreenshotTool retryScreenshot", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.mocked(pixelCompare.compareImages).mockReset();
+  });
+
+  describe("a screenshot's own diff settings", () => {
+    const compareWith = async (global: DiffOptions, own: DiffOptions) => {
+      const tool = new ScreenshotTool({ outputDir: "/tmp", diff: global });
+      tool.browser = {} as any;
+      vi.spyOn(tool, "takeScreenshotBuffer").mockResolvedValue(
+        Buffer.from("screenshot"),
+      );
+      const pixel = vi
+        .mocked(pixelCompare.compareImages)
+        .mockReset()
+        .mockResolvedValue(passResult);
+      const gmsd = vi
+        .spyOn(gmsdCompare, "compareImagesGMSD")
+        .mockReset()
+        .mockResolvedValue({ gmsd: 0, passed: true });
+
+      await tool.retryScreenshot(
+        createPage() as any,
+        Buffer.from("reference"),
+        { viewport: { width: 1024, height: 768 } },
+        own,
+      );
+      return {
+        pixel: pixel.mock.calls[0]?.[3],
+        gmsd: gmsd.mock.calls[0]?.[3],
+      };
+    };
+
+    it("switch it to pixel, from the defaults of that", async () => {
+      const used = await compareWith(
+        { type: "gmsd", maxScore: 0.2 },
+        { type: "pixel", maxDiffPixels: 10 },
+      );
+      expect(used.gmsd).toBeUndefined();
+      expect(used.pixel).toMatchObject({ threshold: 0.1, maxDiffPixels: 10 });
+      expect(used.pixel).not.toHaveProperty("maxScore");
+    });
+
+    it("switch it to gmsd, whatever the threshold for pixels", async () => {
+      const used = await compareWith({ threshold: 0.5 }, { type: "gmsd" });
+      expect(used.pixel).toBeUndefined();
+      expect(used.gmsd).toMatchObject({ maxScore: 0.1, downsample: 0 });
+      expect(used.gmsd).not.toHaveProperty("threshold");
+    });
+
+    it("extend the config's when the type is the same or left out", async () => {
+      const global = { type: "gmsd", maxScore: 0.2, downsample: 1 } as const;
+      expect((await compareWith(global, { type: "gmsd", c: 1 })).gmsd).toEqual({
+        ...global,
+        c: 1,
+      });
+      expect(
+        (await compareWith({ threshold: 0.5 }, { maxDiffPixels: 1 })).pixel,
+      ).toMatchObject({ threshold: 0.5, maxDiffPixels: 1 });
+    });
+
+    it("say so when they set the old threshold of gmsd", async () => {
+      await expect(
+        compareWith({}, { type: "gmsd", threshold: 0.2 } as never),
+      ).rejects.toThrow("now called maxScore");
+    });
   });
 
   it("returns success immediately when the first attempt passes", async () => {

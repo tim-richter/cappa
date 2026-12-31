@@ -94,7 +94,7 @@ describe("compareImages", () => {
     const checkerImage = await createCheckerboardPNG(100, 100);
 
     const result = await compareImagesGMSD(gradientImage, checkerImage, true, {
-      threshold: 0.15,
+      maxScore: 0.15,
       downsample: 1,
       c: 170,
     });
@@ -111,7 +111,7 @@ describe("compareImages", () => {
 
     expect(diffPng.metadata).toMatchObject({
       "cappa.diff.algorithm": "gmsd",
-      "cappa.diff.threshold": "0.15",
+      "cappa.diff.maxScore": "0.15",
       "cappa.diff.downsample": "1",
       "cappa.diff.c": "170",
     });
@@ -122,7 +122,7 @@ describe("compareImages", () => {
     const small = await createGradientPNG(100, 100);
 
     const result = await compareImagesGMSD(large, small, true, {
-      threshold: 10,
+      maxScore: 10,
     });
 
     expect(result.differentSizes).toBe(true);

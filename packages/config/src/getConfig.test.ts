@@ -404,7 +404,7 @@ test("supports gmsd diff config values", async () => {
     plugins: [],
     diff: {
       type: "gmsd",
-      threshold: 0.2,
+      maxScore: 0.2,
       downsample: 1,
       c: 200,
     },
@@ -417,7 +417,7 @@ test("supports gmsd diff config values", async () => {
 
   expect(cappaUserConfig.diff).toEqual({
     type: "gmsd",
-    threshold: 0.2,
+    maxScore: 0.2,
     downsample: 1,
     c: 200,
   });

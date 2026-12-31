@@ -2,7 +2,7 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
-import type { AgentReport } from "@cappa/core";
+import type { AgentReport } from "@cappa/core/internal";
 import sharp from "sharp";
 import {
   afterEach,

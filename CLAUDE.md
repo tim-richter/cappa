@@ -42,7 +42,9 @@ cappa/
 ## Key Packages
 
 ### `@cappa/core`
-The foundational library. Core exports:
+The foundational library. The root export is the public API: what a config or a custom plugin needs (`src/index.ts`: `defineConfig`, `playwright`, `attachConsoleLogging` and types). Everything else below is exported from `@cappa/core/internal` (`src/internal.ts`), which cappa's own packages use and which semver does not cover. Shipped plugins only use the root, as `@cappa/core` is their peer dependency.
+
+Main parts:
 - `ScreenshotTool` — initialises Playwright browser, manages page pool, captures screenshots, compares them against baselines
 - `ScreenshotFileSystem` — manages `actual/`, `expected/`, and `diff/` directories inside `outputDir`
 - `defineConfig` — type helper for `cappa.config.ts`
@@ -59,7 +61,7 @@ The foundational library. Core exports:
 - `matchFilter` — the one matcher behind every `--filter` (`src/filter.ts`): exact key, else glob, else substring, ignoring case. `capture` matches task ids, `approve` screenshot names and task ids
 - All public types (`UserConfig`, `Plugin`, `PluginDef`, `Screenshot`, etc.)
 
-Build output: `dist/index.mjs` (ESM) and `dist/index.cjs` (CJS). Peer dep: `playwright-core ^1.55`.
+Build output: ESM (`.mjs`) and CJS (`.cjs`) of `index`, `internal` and `playwright` in `dist/`. Peer dep: `playwright-core ^1.55`.
 
 ### `@cappa/cli`
 The published CLI binary (`cappa`). Commands:
@@ -284,7 +286,7 @@ pnpm release      # builds all + changeset publish
 - Include a changeset file with appropriate changes documented
 
 ### Workspace Dependencies
-- Use `workspace:*` for internal package references
+- Use `workspace:*` for internal package references; `@cappa/core` in a plugin is a `workspace:^` peer dependency
 - Use the pnpm catalog for shared external dependency versions
 
 ## Package Publishing

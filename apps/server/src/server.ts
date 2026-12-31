@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { CaptureEngine } from "@cappa/core";
+import type { CaptureEngine } from "@cappa/core/internal";
 import {
   ASSET_PREFIX,
   type Capabilities,

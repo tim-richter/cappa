@@ -31,6 +31,7 @@ const options: Options = {
     maxDiffPixels: true,
     maxDiffPercentage: true,
     interpret: true,
+    maxScore: true,
     downsample: true,
     c: true,
   } satisfies Known<DiffConfig & DiffConfigGMSD & { type: unknown }>,
@@ -154,6 +155,15 @@ export const validateConfig = (config: UserConfig): void => {
         `"${option}" must be a whole number of at least ${minimum}, got ${JSON.stringify(value) ?? String(value)}`,
       );
     }
+  }
+
+  // Not ignored like the other pixel options: this one used to be the limit of
+  // gmsd too, and a config that still sets it would run on the default.
+  const diff: { type?: string; threshold?: number } | undefined = config.diff;
+  if (diff?.type === "gmsd" && diff.threshold !== undefined) {
+    problems.push(
+      '"diff.threshold" only applies to type "pixel"; for "gmsd" it is now called "diff.maxScore"',
+    );
   }
 
   if (problems.length > 0) {

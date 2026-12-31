@@ -9,7 +9,7 @@ import type {
   StartRunRequest,
   SubscribeOptions,
   Target,
-} from "@cappa/core";
+} from "@cappa/core/internal";
 import { createServer } from "@cappa/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

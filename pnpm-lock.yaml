@@ -688,9 +688,6 @@ importers:
 
   packages/plugins/plugin-pages:
     dependencies:
-      '@cappa/core':
-        specifier: workspace:*
-        version: link:../../core
       '@cappa/logger':
         specifier: workspace:*
         version: link:../../logger
@@ -698,6 +695,9 @@ importers:
       '@arethetypeswrong/cli':
         specifier: 'catalog:'
         version: 0.18.5
+      '@cappa/core':
+        specifier: workspace:*
+        version: link:../../core
       '@types/node':
         specifier: 'catalog:'
         version: 25.9.3
@@ -722,9 +722,6 @@ importers:
 
   packages/plugins/plugin-storybook:
     dependencies:
-      '@cappa/core':
-        specifier: workspace:*
-        version: link:../../core
       '@cappa/logger':
         specifier: workspace:*
         version: link:../../logger
@@ -738,6 +735,9 @@ importers:
       '@arethetypeswrong/cli':
         specifier: 'catalog:'
         version: 0.18.5
+      '@cappa/core':
+        specifier: workspace:*
+        version: link:../../core
       '@types/node':
         specifier: 'catalog:'
         version: 25.9.3

@@ -1,4 +1,4 @@
-import type { CaptureEngine } from "@cappa/core";
+import type { CaptureEngine } from "@cappa/core/internal";
 import {
   ERROR_CODES,
   PROTOCOL_VERSION,

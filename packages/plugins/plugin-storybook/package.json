@@ -88,6 +88,7 @@
     ]
   },
   "peerDependencies": {
+    "@cappa/core": "workspace:^",
     "storybook": "^9 || ^10 || ^11"
   },
   "peerDependenciesMeta": {
@@ -96,13 +97,13 @@
     }
   },
   "dependencies": {
-    "@cappa/core": "workspace:*",
     "@cappa/logger": "workspace:*",
     "@swc/core": "^1.16.2",
     "chalk": "^6.0.0"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
+    "@cappa/core": "workspace:*",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "@vitest/ui": "catalog:",
