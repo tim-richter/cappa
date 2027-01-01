@@ -29,6 +29,7 @@ export function Overlay({
         <div className="flex items-center justify-center gap-2">
           <span className="text-lg">Before</span>
           <Slider
+            aria-label="Overlay opacity (before/after)"
             min={0}
             max={100}
             value={[overlayOpacity]}
