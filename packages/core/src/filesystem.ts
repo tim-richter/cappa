@@ -8,7 +8,8 @@ import { mapWithConcurrency } from "./mapWithConcurrency";
 import { isPathInside, resolveInside } from "./paths";
 import type { DiffMetadata, DiffOptions, Screenshot } from "./types";
 
-const APPROVE_SCREENSHOTS_CONCURRENCY = 8;
+/** How many screenshots are approved at once. */
+export const APPROVE_SCREENSHOTS_CONCURRENCY = 8;
 
 /**
  * Map a diff image path to its sidecar metadata path (`.png` -> `.json`).
