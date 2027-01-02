@@ -2,7 +2,11 @@ import { getLogger } from "@cappa/logger";
 import type { LogConsoleEvents } from "../consoleEvents";
 import type { CropSetting } from "../crop";
 import type { DeterministicSetting } from "../deterministic";
-import { ScreenshotFileSystem } from "../filesystem";
+import {
+  APPROVE_SCREENSHOTS_CONCURRENCY,
+  ScreenshotFileSystem,
+} from "../filesystem";
+import { mapWithConcurrency } from "../mapWithConcurrency";
 import {
   type BrowserConfig,
   type BrowserRun,
@@ -384,28 +388,42 @@ export class LocalEngine implements CaptureEngine {
   }
 
   async approve(names: string[]): Promise<ApproveResult> {
-    const screenshots = await this.listScreenshots();
+    const screenshots = new Map(
+      (await this.listScreenshots()).map((entry) => [entry.name, entry]),
+    );
+    const diff = this.options.diff ?? { type: "pixel" };
+
+    // One call per screenshot, as `approveScreenshots` rejects as a whole and
+    // one failure must not hide what happened to the others. Names are deduped:
+    // approving the same files twice at once would race.
+    const outcomes = await mapWithConcurrency(
+      APPROVE_SCREENSHOTS_CONCURRENCY,
+      [...new Set(names)],
+      async (name): Promise<{ name: string; error?: string }> => {
+        const screenshot = screenshots.get(name);
+        if (!screenshot) {
+          return { name, error: "Screenshot not found" };
+        }
+
+        try {
+          await this.fileSystem.approveScreenshots([screenshot], diff);
+          return { name };
+        } catch (error) {
+          return {
+            name,
+            error: error instanceof Error ? error.message : "Approval failed",
+          };
+        }
+      },
+    );
+
     const approved: string[] = [];
-    const errors: { name: string; error: string }[] = [];
-
-    for (const name of names) {
-      const screenshot = screenshots.find((entry) => entry.name === name);
-      if (!screenshot) {
-        errors.push({ name, error: "Screenshot not found" });
-        continue;
-      }
-
-      try {
-        await this.fileSystem.approveScreenshots(
-          [screenshot],
-          this.options.diff ?? { type: "pixel" },
-        );
+    const errors: ApproveResult["errors"] = [];
+    for (const { name, error } of outcomes) {
+      if (error === undefined) {
         approved.push(name);
-      } catch (error) {
-        errors.push({
-          name,
-          error: error instanceof Error ? error.message : "Approval failed",
-        });
+      } else {
+        errors.push({ name, error });
       }
     }
 

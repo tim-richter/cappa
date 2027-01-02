@@ -13,6 +13,10 @@ import fs from "node:fs";
 import { glob } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import {
+  APPROVE_SCREENSHOTS_CONCURRENCY,
+  ScreenshotFileSystem,
+} from "../filesystem";
 import type { PluginTask } from "../plugin";
 import type { RunEvent, RunnablePlugin } from "../runner/types";
 import type ScreenshotTool from "../screenshot";
@@ -488,6 +492,90 @@ describe("LocalEngine screenshots", () => {
     });
 
     await engine.close();
+  });
+
+  const newScreenshots = (names: string[]) =>
+    names.map((name) => ({
+      id: name,
+      name,
+      category: "new",
+      actualPath: `actual/${name}.png`,
+    })) as Screenshot[];
+
+  it("approves several screenshots at once, in a bounded number", async () => {
+    const names = Array.from({ length: 20 }, (_, i) => `shot-${i}`);
+    vi.mocked(collectScreenshots).mockResolvedValue(newScreenshots(names));
+    const { engine } = createEngine([]);
+
+    let running = 0;
+    let mostRunning = 0;
+    const approveScreenshots = vi
+      .spyOn(ScreenshotFileSystem.prototype, "approveScreenshots")
+      .mockImplementation(async () => {
+        running++;
+        mostRunning = Math.max(mostRunning, running);
+        await new Promise((resolve) => setImmediate(resolve));
+        running--;
+      });
+
+    try {
+      await expect(engine.approve(names)).resolves.toEqual({
+        approved: names,
+        errors: [],
+      });
+      expect(mostRunning).toBe(APPROVE_SCREENSHOTS_CONCURRENCY);
+    } finally {
+      approveScreenshots.mockRestore();
+      await engine.close();
+    }
+  });
+
+  it("approves the others when one fails, and reports both in order", async () => {
+    vi.mocked(collectScreenshots).mockResolvedValue(
+      newScreenshots(["a", "broken", "b"]),
+    );
+    const { engine } = createEngine([]);
+    const approveScreenshots = vi
+      .spyOn(ScreenshotFileSystem.prototype, "approveScreenshots")
+      .mockImplementation(async (toApprove) => {
+        if (toApprove.some(({ name }) => name === "broken")) {
+          throw new Error("disk full");
+        }
+      });
+
+    try {
+      await expect(
+        engine.approve(["b", "broken", "missing", "a"]),
+      ).resolves.toEqual({
+        approved: ["b", "a"],
+        errors: [
+          { name: "broken", error: "disk full" },
+          { name: "missing", error: "Screenshot not found" },
+        ],
+      });
+    } finally {
+      approveScreenshots.mockRestore();
+      await engine.close();
+    }
+  });
+
+  it("approves a name given twice once", async () => {
+    vi.mocked(collectScreenshots).mockResolvedValue(newScreenshots(["button"]));
+    const { engine } = createEngine([]);
+    const approveScreenshots = vi
+      .spyOn(ScreenshotFileSystem.prototype, "approveScreenshots")
+      .mockResolvedValue();
+
+    try {
+      await expect(engine.approve(["button", "button"])).resolves.toEqual({
+        approved: ["button"],
+        errors: [],
+      });
+      expect(approveScreenshots).toHaveBeenCalledTimes(1);
+    } finally {
+      approveScreenshots.mockRestore();
+      await engine.close();
+    }
   });
 });
 
